@@ -1,3 +1,13 @@
+/* Fredoka, licence libre OFL. Seule la version latine est embarquée. */
+@font-face {
+  font-family: 'Fredoka Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url(../../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 :root {
   --encre: #4b2613;
   --texte-doux: #85603f;
@@ -251,5 +261,6 @@ body:has(.production:not([hidden]) .tutoriel:not([hidden])) .message { bottom: 2
   .bande { gap: 4px; padding: 0 4px; }
   .bande .achat { min-width: 100px; padding: 4px 2px; }
   .carte .achat { padding: 4px 1px; }
-  .carte .achat .ligne + .ligne { font-size: 11.5px; }
+  .carte .achat .ligne + .ligne, .bande .achat .ligne + .ligne { font-size: 11.5px; }
+  .bande .detail { font-size: 12px; }
 }

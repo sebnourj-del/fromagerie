@@ -45,11 +45,12 @@ export function creerReglages(liens: Liens): () => void {
     zone.select();
     try {
       await navigator.clipboard.writeText(zone.value);
+      fenetre.close();
       liens.annoncer('Sauvegarde copiée !');
     } catch {
+      // La fenêtre reste ouverte : le texte sélectionné est à copier à la main.
       liens.annoncer('Copie le texte affiché pour le garder.');
     }
-    fenetre.close();
   };
   const importerPartie = () => {
     try {

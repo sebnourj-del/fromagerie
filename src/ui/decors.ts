@@ -13,6 +13,7 @@ export const HAUTEUR_ETAGE = 176;
 export const SOL_SURFACE = 168;
 export const SOL_ETAGE = 108;
 export const CENTRE_PUITS = PUITS / 2;
+export const CENTRE_CUVE = PUITS + 194;
 /** En dessous, on retire l'objet de droite pour ne pas encombrer la scène. */
 const LARGEUR_CONFORT = 350;
 
@@ -182,6 +183,22 @@ function bidon(c: Ctx, x: number, sol: number): void {
   boite(c, x - 12, sol - 16, 24, 6, 0, '#4ba3df', 0);
 }
 
+/** Cuve en cuivre, avec sa barre d'avancement vide. */
+function cuve(c: Ctx, x: number, sol: number): void {
+  ombre(c, x, sol, 34);
+  for (const dx of [-20, 14]) boite(c, x + dx, sol - 8, 6, 8, 2, '#6b3a1f', 1.6);
+  for (const cote of [-1, 1]) rond(c, x + cote * 31, sol - 29, 4.5, '#ffc796');
+  forme(c, cylindre(c, x - 31, x + 31, '#d9743c', '#ffc796', '#e98a4e', '#a94d24'), () => {
+    c.moveTo(x - 31, sol - 42);
+    c.bezierCurveTo(x - 31, sol - 12, x - 24, sol - 4, x - 12, sol - 4);
+    c.lineTo(x + 12, sol - 4);
+    c.bezierCurveTo(x + 24, sol - 4, x + 31, sol - 12, x + 31, sol - 42);
+  });
+  ovale(c, x, sol - 42, 33, 8, '#ffb27c', 2);
+  ovale(c, x, sol - 42, 28, 5.6, '#fffaf0', 1.5);
+  boite(c, x - 22, sol - 21, 44, 9, 4.5, '#6b3a1f', 1.5);
+}
+
 function lanterne(c: Ctx, x: number): void {
   lueur(c, x, 30, 92, 'rgba(255,236,160,.8)');
   trait(c, ENCRE, 2, x, 8, x, 14);
@@ -221,6 +238,7 @@ export function decorEtage(c: Ctx, l: number, index: number, region: IdRegion): 
   etagere(c, l - 72, 50, a);
   plancher(c, l, paysage.panneau);
   if (l >= LARGEUR_CONFORT) (index % 2 ? tonneau : bidon)(c, l - 24, SOL_ETAGE + 1);
+  cuve(c, CENTRE_CUVE, SOL_ETAGE);
   // Poutre du plafond et son ombre portée
   aplat(c, degrade(c, 9, 20, '#3d190455', '#3d190400'), PUITS, 9, l, 11);
   boite(c, PUITS - 2, -4, l - PUITS + 8, 13, 0, degrade(c, 0, 9, '#c98a52', '#94582f'), 1.6);

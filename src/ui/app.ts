@@ -2,7 +2,7 @@ import { ATELIERS } from '../config/ateliers.ts';
 import { BOOSTS } from '../config/boosts.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { acheter, coutProchainAtelier, debloquerAtelier, offre, toucher, type ModeAchat } from '../core/actions.ts';
-import { etapeDe, type Cible, type Etat } from '../core/etat.ts';
+import { etapeDe, toutesLesCibles, type Cible, type Etat } from '../core/etat.ts';
 import { debits, productionAtelier, type Debits, type NomEtape } from '../core/formules.ts';
 import { effets, estAutomatique, metierDe } from '../core/managers.ts';
 import { formater, formaterDuree, formaterPrix, Decimal } from '../core/nombres.ts';
@@ -28,6 +28,10 @@ import { Tutoriel } from './tutoriel.ts';
 const MODES: readonly ModeAchat[] = [1, 10, 100, 'max'];
 const ETAPES: readonly [NomEtape, string][] = [['ateliers', 'Ateliers'], ['transport', 'Transport'], ['vente', 'Vente']];
 const DUREE_ENVOL = 1.6;
+/** Les « ! » des onglets sont recalculés une fois toutes les 5 mises à jour, soit deux fois par seconde. */
+const PAS_ALERTES = 5;
+/** Un étage est préparé un peu avant d'entrer dans l'écran. */
+const MARGE_ETAGES = '140px 0px';
 
 interface Liens {
   lireEtat: () => Etat;
@@ -41,10 +45,14 @@ interface BoutonAchat {
   prix: HTMLElement;
 }
 
+type MiseAJour = (etat: Etat, d: Debits) => void;
+
 interface Rangee {
   racine: HTMLElement;
   scene: Scene;
   visible: boolean;
+  /** Met à jour les textes de la rangée. */
+  actualiser: MiseAJour[];
 }
 
 function creerBoutonAchat(auClic: () => void): BoutonAchat {
@@ -83,8 +91,9 @@ export class App {
   private readonly cases = new Map<NomEtape, { racine: HTMLElement; valeur: HTMLElement }>();
   private minuterie = 0;
   private rangees: Rangee[] = [];
-  /** Une fonction par morceau de la chaîne, appelée à chaque mise à jour des textes. */
-  private miseAJour: ((etat: Etat, d: Debits) => void)[] = [];
+  /** Textes du prochain atelier à ouvrir, sous la dernière rangée. */
+  private prochain: MiseAJour | null = null;
+  private compteur = 0;
   private nombreAteliers = 0;
   private readonly observateur: IntersectionObserver;
 
@@ -93,9 +102,9 @@ export class App {
     this.observateur = new IntersectionObserver((entrees) => {
       for (const entree of entrees) {
         const rangee = this.rangees.find((r) => r.racine === entree.target);
-        if (rangee) rangee.visible = entree.isIntersecting;
+        if (rangee) this.montrerRangee(rangee, entree.isIntersecting);
       }
-    }, { root: this.chaine });
+    }, { root: this.chaine, rootMargin: MARGE_ETAGES });
     const communs = {
       lireEtat: liens.lireEtat,
       apresAction: () => this.apresAction(),
@@ -185,8 +194,9 @@ export class App {
   reconstruire(): void {
     const etat = this.liens.lireEtat();
     this.observateur.disconnect();
+    for (const { scene } of this.rangees) scene.liberer();
     this.rangees = [];
-    this.miseAJour = [];
+    this.prochain = null;
     this.nombreAteliers = etat.ateliers.length;
     this.boutonCarte.replaceChildren(icone(EMBLEMES[etat.region]));
     const elements = [this.creerSurface()];
@@ -198,20 +208,31 @@ export class App {
     this.actualiser();
   }
 
-  private creerRangee(classe: string, index: number, cibleTouchee: Cible, contenu: HTMLElement): HTMLElement {
+  /** Hors de l'écran, un étage ne coûte plus rien : ni calcul, ni image en mémoire. */
+  private montrerRangee(rangee: Rangee, visible: boolean): void {
+    rangee.visible = visible;
+    if (visible) {
+      const etat = this.liens.lireEtat();
+      const d = debits(etat);
+      for (const maj of rangee.actualiser) maj(etat, d);
+    } else if (!this.production.hidden) rangee.scene.liberer();
+  }
+
+  private creerRangee(classe: string, index: number, cibleTouchee: Cible, contenu: HTMLElement, actualiser: MiseAJour[]): HTMLElement {
     const scene = new Scene(index, this.liens.lireEtat().region);
     scene.canvas.addEventListener('click', (e) => this.toucherEtape(e.offsetX < PUITS ? 'transport' : cibleTouchee));
     const racine = creer('section', classe, scene.canvas, contenu);
-    this.rangees.push({ racine, scene, visible: false });
+    this.rangees.push({ racine, scene, visible: false, actualiser });
     return racine;
   }
 
   private creerSurface(): HTMLElement {
-    const cartes = creer('div', 'cartes', this.creerCarte('transport'), this.creerCarte('vente'));
-    return this.creerRangee('rangee surface', -1, 'vente', cartes);
+    const majs: MiseAJour[] = [];
+    const cartes = creer('div', 'cartes', this.creerCarte('transport', majs), this.creerCarte('vente', majs));
+    return this.creerRangee('rangee surface', -1, 'vente', cartes, majs);
   }
 
-  private creerCarte(cible: 'transport' | 'vente'): HTMLElement {
+  private creerCarte(cible: 'transport' | 'vente', majs: MiseAJour[]): HTMLElement {
     const config = cible === 'transport' ? TRANSPORT : VENTE;
     const sous = creer('div', 'sous');
     const achat = creerBoutonAchat(() => this.acheter(cible, carte));
@@ -219,7 +240,7 @@ export class App {
     const palier = this.creerPalier(cible);
     const carte = creer('div', 'carte',
       creer('div', 'entete', poste.element, creer('div', 'infos', creer('div', 'titre', config.nom), sous)), palier.element, achat.element);
-    this.miseAJour.push((etat, d) => {
+    majs.push((etat, d) => {
       poste.actualiser(etat);
       palier.actualiser(etat, sous);
       carte.classList.toggle('goulot', d.goulot === cible);
@@ -248,15 +269,15 @@ export class App {
     const achat = creerBoutonAchat(() => this.acheter(index, achat.element));
     const palier = this.creerPalier(index);
     const infos = creer('div', 'infos', niveau, palier.element, debit);
-    this.miseAJour.push((etat, d) => {
+    const maj: MiseAJour = (etat, d) => {
       const atelier = etat.ateliers[index]!;
       const { production, cadence } = effets(etat, index);
       poste.actualiser(etat);
       palier.actualiser(etat, niveau);
       ecrire(debit, `${formater(productionAtelier(config, atelier.niveau, production * cadence))}/s`);
       this.actualiserAchat(achat, etat, index, d);
-    });
-    const rangee = this.creerRangee('rangee', index, index, creer('div', 'bande', poste.element, infos, achat.element));
+    };
+    const rangee = this.creerRangee('rangee', index, index, creer('div', 'bande', poste.element, infos, achat.element), [maj]);
     rangee.append(creer('div', 'pancarte', config.nom));
     return rangee;
   }
@@ -266,10 +287,10 @@ export class App {
     if (!config) return creer('div', 'fin', 'Tous les ateliers sont ouverts. Il y a du fromage jusqu’au plafond !');
     const achat = creerBoutonAchat(() => this.ouvrirAtelier());
     ecrire(achat.action, 'Ouvrir');
-    this.miseAJour.push((courant, d) => {
+    this.prochain = (courant, d) => {
       const cout = coutProchainAtelier(courant);
       if (cout) this.actualiserPrix(achat, cout, cout.lte(courant.pieces), courant, d);
-    });
+    };
     return creer('section', 'ferme', creer('div', 'nom cerne', config.nom), achat.element);
   }
 
@@ -347,37 +368,51 @@ export class App {
 
   /** Affiche le prix, ou le temps d'attente quand il manque des pièces. */
   private actualiserPrix(achat: BoutonAchat, cout: Decimal, possible: boolean, etat: Etat, d: Debits): void {
-    const attente = cout.sub(etat.pieces).div(d.revenu).toNumber();
-    const suite = possible ? '' : ` · ${formaterDuree(attente)}`;
+    const suite = possible ? '' : ` · ${formaterDuree(cout.sub(etat.pieces).div(d.revenu).toNumber())}`;
     ecrire(achat.prix, formaterPrix(cout) + suite);
     activer(achat.element, possible);
   }
 
+  /** Après une action : tout est recalculé, alertes comprises. */
   actualiser(): void {
+    this.compteur = 0;
+    this.rafraichir();
+  }
+
+  /** Les « ! » des onglets et le bouton de la carte. */
+  private actualiserAlertes(etat: Etat): void {
+    for (const { bouton: b, alerte } of this.onglets) b.classList.toggle('alerte', alerte(etat));
+    const carte = carteOuverte(etat);
+    this.piece.toggleAttribute('hidden', carte);
+    this.boutonCarte.hidden = !carte;
+    this.boutonCarte.classList.toggle('alerte', carte && this.carte.alerte(etat));
+  }
+
+  /** Mise à jour courante, dix fois par seconde : seulement ce qui se voit. */
+  rafraichir(): void {
     const etat = this.liens.lireEtat();
     const d = debits(etat);
+    if (this.compteur++ % PAS_ALERTES === 0) this.actualiserAlertes(etat);
     ecrire(this.pieces, formater(etat.pieces));
-    const { revenu } = debits(etat, { seulementAuto: true });
+    const toutAutomatique = toutesLesCibles(etat).every((cible) => estAutomatique(etapeDe(etat, cible)));
+    const { revenu } = toutAutomatique ? d : debits(etat, { seulementAuto: true });
     ecrire(this.revenu, revenu.gt(0) ? `+${formater(revenu)}/s` : 'Touche les étapes !');
     ecrire(this.lingots, formater(new Decimal(etat.lingots)));
     this.boost.hidden = etat.boost <= 0;
     ecrire(this.boost, `×${BOOSTS.facteur} ${formaterDuree(etat.boost)}`);
-    for (const { bouton: b, alerte } of this.onglets) b.classList.toggle('alerte', alerte(etat));
     this.managers.actualiser(etat, d);
     this.objectifs.actualiser(etat);
     this.boutique.actualiser(etat);
     this.prestige.actualiser(etat);
     this.carte.actualiser(etat);
-    const carte = carteOuverte(etat);
-    this.piece.toggleAttribute('hidden', carte);
-    this.boutonCarte.hidden = !carte;
-    this.boutonCarte.classList.toggle('alerte', carte && this.carte.alerte(etat));
     for (const [nom, { racine, valeur }] of this.cases) {
       ecrire(valeur, `${formater(d[nom])}/s`);
       racine.classList.toggle('goulot', d.goulot === nom);
     }
-    for (const mettreAJour of this.miseAJour) mettreAJour(etat, d);
-    if (!this.production.hidden) this.tutoriel.actualiser(etat, this.rangees.map((r) => r.racine));
+    if (this.production.hidden) return;
+    for (const { visible, actualiser } of this.rangees) if (visible) for (const maj of actualiser) maj(etat, d);
+    this.prochain?.(etat, d);
+    this.tutoriel.actualiser(etat, () => this.rangees.map((r) => r.racine));
   }
 
   recevoir(evenements: Evenement[]): void {
@@ -394,8 +429,12 @@ export class App {
     this.envols = this.envols.filter((e) => e.age < DUREE_ENVOL);
     const etat = this.liens.lireEtat();
     const largeur = this.chaine.clientWidth;
+    if (largeur === 0) return;
+    const haut = this.chaine.scrollTop;
+    const bas = haut + this.chaine.clientHeight;
     for (const { scene, visible } of this.rangees) {
-      if (visible) scene.dessiner(etat, largeur, this.temps, this.envols);
+      if (visible && scene.bas > haut && scene.haut < bas) scene.dessiner(etat, largeur, this.temps, this.envols);
+      else if (visible) scene.preparer(largeur);
     }
   }
 }

@@ -9,10 +9,9 @@ function membre(c: Ctx, couleur: string, epaisseur: number, tracer: () => void):
   ligne(c, couleur, epaisseur, tracer);
 }
 
-function visage(c: Ctx, temps: number): void {
+function visage(c: Ctx, cligne: boolean): void {
   ovale(c, 10, -32, 9.5, 6.5, '#fff6ea');
   ovale(c, -7, -33, 4, 2.6, 'rgba(255,120,110,.5)');
-  const cligne = temps % 3.7 < 0.12;
   for (const x of [0, 14]) {
     if (cligne) {
       ligne(c, ENCRE, 1.8, () => { c.moveTo(x - 2.5, -40); c.lineTo(x + 2.5, -40); });
@@ -29,13 +28,13 @@ function visage(c: Ctx, temps: number): void {
   });
 }
 
-function tete(c: Ctx, temps: number): void {
+function tete(c: Ctx, cligne: boolean): void {
   for (const x of [-13, 19]) {
     rond(c, x, -52, 9.5, POIL.moyen);
     rond(c, x, -51.5, 5.8, ROSE, 0);
   }
   ovale(c, 3, -39, 18, 15.5, degrade(c, -55, -24, POIL.clair, POIL.moyen), 2);
-  visage(c, temps);
+  visage(c, cligne);
 }
 
 function toque(c: Ctx): void {
@@ -51,8 +50,33 @@ function toque(c: Ctx): void {
   ligne(c, '#dccab6', 1.3, () => { c.moveTo(-5, -56); c.quadraticCurveTo(3, -53, 11, -56); });
 }
 
+/** Cadre de la tête et de la toque, autour du point d'appui de la souris. */
+const CADRE = { x: -28, y: -84, l: 64, h: 66 };
+/** Têtes déjà dessinées : yeux ouverts et fermés. Refaites si la densité de l'écran change. */
+let images: { echelle: number; ouverte: HTMLCanvasElement; fermee: HTMLCanvasElement } | null = null;
+
+function dessinerTete(echelle: number, cligne: boolean): HTMLCanvasElement {
+  const toile = document.createElement('canvas');
+  toile.width = Math.ceil(CADRE.l * echelle);
+  toile.height = Math.ceil(CADRE.h * echelle);
+  const c = toile.getContext('2d')!;
+  c.scale(echelle, echelle);
+  c.translate(-CADRE.x, -CADRE.y);
+  tete(c, cligne);
+  toque(c);
+  return toile;
+}
+
+/** La tête a beaucoup de détails : la même image sert à tous les étages. */
+function imageTete(echelle: number, cligne: boolean): HTMLCanvasElement {
+  if (images?.echelle !== echelle) {
+    images = { echelle, ouverte: dessinerTete(echelle, false), fermee: dessinerTete(echelle, true) };
+  }
+  return cligne ? images.fermee : images.ouverte;
+}
+
 /** Le fromager du jeu : une souris en tablier et toque, qui remue la cuve avec sa louche. */
-export function souris(c: Ctx, x: number, y: number, tablier: string, temps: number, active: boolean): void {
+export function souris(c: Ctx, x: number, y: number, tablier: string, temps: number, active: boolean, echelle: number): void {
   const rythme = active ? Math.sin(temps * 4) : 0;
   const souffle = active ? Math.abs(rythme) * 1.6 : Math.sin(temps * 2) * 0.6;
   ombre(c, x, y, 18);
@@ -67,8 +91,8 @@ export function souris(c: Ctx, x: number, y: number, tablier: string, temps: num
   boite(c, -9, -28, 22, 6, 3, '#ff5f4a', 1.6);
   c.save();
   c.rotate(rythme * 0.025);
-  tete(c, temps);
-  toque(c);
+  const image = imageTete(echelle, temps % 3.7 < 0.12);
+  c.drawImage(image, CADRE.x, CADRE.y, image.width / echelle, image.height / echelle);
   c.restore();
   const main = 25 + rythme * 4;
   membre(c, '#d89a5f', 2, () => { c.moveTo(main - 2, -32); c.lineTo(main + 13, -42); });

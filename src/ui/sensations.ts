@@ -38,6 +38,8 @@ const RECETTES: Record<Sensation, Recette> = {
 
 const CLE = 'fromagerie.preferences';
 const VOLUME = 0.5;
+/** Après ce silence, la sortie audio est mise en veille pour économiser la batterie. */
+const VEILLE_MS = 5000;
 
 /** Réglages de l'appareil : ils ne font pas partie de la sauvegarde. */
 export const preferences: Preferences = lirePreferences();
@@ -58,6 +60,7 @@ export function basculer(nom: keyof Preferences): void {
 }
 
 let contexte: AudioContext | null = null;
+let veille = 0;
 
 /** Le navigateur n'autorise le son qu'après un premier geste du joueur. */
 function obtenirContexte(): AudioContext | null {
@@ -65,7 +68,9 @@ function obtenirContexte(): AudioContext | null {
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
     contexte = new AudioContext();
   }
-  if (contexte.state === 'suspended') void contexte.resume();
+  if (contexte.state !== 'running') void contexte.resume();
+  clearTimeout(veille);
+  veille = window.setTimeout(() => void contexte?.suspend(), VEILLE_MS);
   return contexte;
 }
 

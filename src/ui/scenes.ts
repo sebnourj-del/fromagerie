@@ -4,8 +4,8 @@ import { capacite } from '../core/formules.ts';
 import type { Etape, Etat } from '../core/etat.ts';
 import { effets, estAutomatique } from '../core/managers.ts';
 import type { Decimal } from '../core/nombres.ts';
-import { ambiance, CENTRE_PUITS, decorEtage, decorSurface, HAUTEUR_ETAGE, HAUTEUR_SURFACE, PUITS, SOL_ETAGE, SOL_SURFACE } from './decors.ts';
-import { boite, cylindre, degrade, ENCRE, forme, ligne, meule, ombre, ovale, pile, reflet, rond, texteCerne, type Ctx } from './dessin.ts';
+import { ambiance, CENTRE_CUVE, CENTRE_PUITS, decorEtage, decorSurface, HAUTEUR_ETAGE, HAUTEUR_SURFACE, PUITS, SOL_ETAGE, SOL_SURFACE } from './decors.ts';
+import { boite, degrade, ENCRE, forme, ligne, meule, ombre, ovale, pile, reflet, rond, texteCerne, type Ctx } from './dessin.ts';
 import { souris } from './souris.ts';
 
 /** Au-delà, l'œil ne voit plus la différence et le dessin coûte plus cher. */
@@ -122,23 +122,11 @@ function dessinerEnvols(c: Ctx, envols: Envol[], l: number): void {
   c.globalAlpha = 1;
 }
 
-/** Cuve en cuivre : le lait ne fume que si l'atelier travaille. */
-function cuve(c: Ctx, x: number, sol: number, progression: number, temps: number, active: boolean): void {
-  ombre(c, x, sol, 34);
-  for (const dx of [-20, 14]) boite(c, x + dx, sol - 8, 6, 8, 2, '#6b3a1f', 1.6);
-  for (const cote of [-1, 1]) rond(c, x + cote * 31, sol - 29, 4.5, '#ffc796');
-  forme(c, cylindre(c, x - 31, x + 31, '#d9743c', '#ffc796', '#e98a4e', '#a94d24'), () => {
-    c.moveTo(x - 31, sol - 42);
-    c.bezierCurveTo(x - 31, sol - 12, x - 24, sol - 4, x - 12, sol - 4);
-    c.lineTo(x + 12, sol - 4);
-    c.bezierCurveTo(x + 24, sol - 4, x + 31, sol - 12, x + 31, sol - 42);
-  });
-  ovale(c, x, sol - 42, 33, 8, '#ffb27c', 2);
-  ovale(c, x, sol - 42, 28, 5.6, '#fffaf0', 1.5);
+/** La cuve, immobile, est dans le décor. Ici : sa barre d'avancement, et le lait qui fume si l'atelier travaille. */
+function cuveAnimee(c: Ctx, x: number, sol: number, progression: number, temps: number, active: boolean): void {
   if (active) vapeur(c, x, sol - 42, temps);
-  boite(c, x - 22, sol - 21, 44, 9, 4.5, '#6b3a1f', 1.5);
   const avance = 41 * Math.min(1, progression);
-  if (avance > 4) boite(c, x - 20.5, sol - 19.5, avance, 6, 3, degrade(c, sol - 20, sol - 13, '#ffe27a', '#ffb52e'), 0);
+  if (avance > 4) boite(c, x - 20.5, sol - 19.5, avance, 6, 3, '#ffc94e', 0);
 }
 
 /** Remous dans le lait, et trois volutes qui montent. */
@@ -162,6 +150,7 @@ export class Scene {
   private readonly region: IdRegion;
   private largeur = 0;
   private echelle = 1;
+  private images = 0;
 
   /** `index` : -1 pour la surface, sinon le numéro de l'atelier. */
   constructor(index: number, region: IdRegion) {
@@ -174,10 +163,21 @@ export class Scene {
     return this.index < 0 ? HAUTEUR_SURFACE : HAUTEUR_ETAGE;
   }
 
-  private ajuster(largeur: number): void {
+  /** Place de la rangée dans la chaîne qui défile. */
+  get haut(): number {
+    return this.index < 0 ? 0 : HAUTEUR_SURFACE + this.index * HAUTEUR_ETAGE;
+  }
+
+  get bas(): number {
+    return this.haut + this.hauteur;
+  }
+
+  /** Dessine le décor fixe, une seule fois par taille d'écran. */
+  preparer(largeur: number): void {
     const echelle = Math.min(DENSITE_MAX, window.devicePixelRatio || 1);
     if (largeur === this.largeur && echelle === this.echelle) return;
     this.largeur = largeur;
+    this.images = 0;
     this.echelle = echelle;
     for (const toile of [this.canvas, this.decor]) {
       toile.width = Math.round(largeur * echelle);
@@ -189,15 +189,30 @@ export class Scene {
     else decorEtage(c, largeur, this.index, this.region);
   }
 
+  /** Rend la mémoire des images. Elles seront redessinées au prochain affichage. */
+  liberer(): void {
+    this.largeur = 0;
+    for (const toile of [this.canvas, this.decor]) toile.width = toile.height = 0;
+  }
+
   dessiner(etat: Etat, largeur: number, temps: number, envols: Envol[]): void {
     if (largeur <= 0) return;
-    this.ajuster(largeur);
+    this.preparer(largeur);
+    // Sans la cabine, une image sur deux suffit : 30 par seconde pour une souris qui remue sa cuve.
+    if (this.images++ % 2 === 1 && !this.cabineIci(etat)) return;
     const c = this.canvas.getContext('2d')!;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(this.decor, 0, 0);
     c.setTransform(this.echelle, 0, 0, this.echelle, 0, 0);
     if (this.index < 0) this.dessinerSurface(c, etat, temps, envols);
     else this.dessinerEtage(c, etat, temps);
+  }
+
+  /** Vrai si le monte-charge traverse cette rangée, ou la surface où roule la camionnette. */
+  private cabineIci(etat: Etat): boolean {
+    if (this.index < 0) return true;
+    const y = hauteurCabine(positionMonteCharge(etat));
+    return y > this.haut - 10 && y < this.bas + 60;
   }
 
   private dessinerSurface(c: Ctx, etat: Etat, temps: number, envols: Envol[]): void {
@@ -214,11 +229,10 @@ export class Scene {
     if (!atelier) return;
     const a = ambiance(this.index);
     const active = estAutomatique(atelier) || atelier.enMarche;
-    const centreCuve = PUITS + 194;
     pile(c, PUITS + 48, SOL_ETAGE, meulesVisibles(atelier.stock, capaciteTransport(etat)), a);
-    cuve(c, centreCuve, SOL_ETAGE, atelier.progression, temps + this.index, active);
-    souris(c, centreCuve - 50, SOL_ETAGE + 1, a.tablier, temps + this.index, active);
-    invite(c, atelier, true, centreCuve, SOL_ETAGE - 60, temps);
+    cuveAnimee(c, CENTRE_CUVE, SOL_ETAGE, atelier.progression, temps + this.index, active);
+    souris(c, CENTRE_CUVE - 50, SOL_ETAGE + 1, a.tablier, temps + this.index, active, this.echelle);
+    invite(c, atelier, true, CENTRE_CUVE, SOL_ETAGE - 60, temps);
     monteCharge(c, etat, HAUTEUR_SURFACE + this.index * HAUTEUR_ETAGE, 0);
   }
 }

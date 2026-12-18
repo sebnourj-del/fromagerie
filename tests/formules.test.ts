@@ -83,6 +83,6 @@ describe('affichage des nombres', () => {
   it('affiche les durées', () => {
     expect(formaterDuree(0.2)).toBe('1 s');
     expect(formaterDuree(90)).toBe('2 min');
-    expect(formaterDuree(Infinity)).toBe('très longtemps');
+    expect(formaterDuree(Infinity)).toBe('+999 j');
   });
 });

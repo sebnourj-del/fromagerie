@@ -31,10 +31,12 @@ function avecVirgule(valeur: number): string {
 export function formater(n: Decimal): string {
   if (n.lt(1000)) {
     const v = n.toNumber();
-    return v < 10 ? avecVirgule(v) : String(Math.floor(v + 1e-6));
+    if (v < 999.999999) return v < 10 ? avecVirgule(v) : String(Math.floor(v + 1e-6));
   }
-  const rang = Math.floor(n.exponent / 3);
-  const valeur = n.mantissa * 10 ** (n.exponent - rang * 3);
+  let rang = Math.max(0, Math.floor(n.exponent / 3));
+  let valeur = n.mantissa * 10 ** (n.exponent - rang * 3);
+  // 999,9999999 K s'écrit « 1 M », pas « 1000 K ».
+  if (valeur >= 999.999999) { valeur = 1; rang++; }
   return `${avecVirgule(valeur)} ${suffixe(rang)}`;
 }
 
@@ -48,10 +50,10 @@ export function formaterPrix(n: Decimal): string {
 export function formaterDuree(secondes: number): string {
   const s = Math.max(1, Math.ceil(secondes));
   if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.ceil(s / 60)} min`;
-  if (s < 86400) return `${Math.ceil(s / 3600)} h`;
+  if (s <= 59 * 60) return `${Math.ceil(s / 60)} min`;
+  if (s <= 23 * 3600) return `${Math.ceil(s / 3600)} h`;
   const jours = Math.ceil(s / 86400);
-  return jours < 1000 ? `${jours} j` : 'très longtemps';
+  return jours < 1000 ? `${jours} j` : '+999 j';
 }
 
 /** Durée écoulée, à la minute près : « 2 h 10 min ». */

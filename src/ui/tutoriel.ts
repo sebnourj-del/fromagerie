@@ -34,7 +34,7 @@ export class Tutoriel {
   }
 
   /** `rangees` : la surface, puis les ateliers. Elles sont recréées quand un atelier s'ouvre. */
-  actualiser(etat: Etat, rangees: readonly HTMLElement[]): void {
+  actualiser(etat: Etat, rangees: () => readonly HTMLElement[]): void {
     avancerTutoriel(etat);
     const enCours = tutorielEnCours(etat);
     this.element.hidden = !enCours;
@@ -45,7 +45,7 @@ export class Tutoriel {
     }
     if (this.affichee === etat.tutoriel && this.halo.isConnected) return;
     this.affichee = etat.tutoriel;
-    this.montrer(ETAPES[etat.tutoriel]!, rangees);
+    this.montrer(ETAPES[etat.tutoriel]!, rangees());
   }
 
   private montrer({ texte, rangee, cible }: Etape, rangees: readonly HTMLElement[]): void {

@@ -7,7 +7,7 @@ import { boite, degrade, ENCRE, forme, meule, ombre, pile, reflet, rond, souris,
 
 /** Dimensions en pixels CSS. Elles doivent rester égales à celles de style.css. */
 export const PUITS = 76;
-export const HAUTEUR_SURFACE = 314;
+export const HAUTEUR_SURFACE = 336;
 export const HAUTEUR_ETAGE = 176;
 /** Hauteur du sol dans chaque rangée. */
 const SOL_SURFACE = 168;
@@ -152,8 +152,8 @@ function invite(c: Ctx, etape: Etape, aFaire: boolean, x: number, y: number, tem
   texteCerne(c, 'Touche !', x, y + Math.sin(temps * 5) * 3, 16, '#ffe14d');
 }
 
-const capaciteTransport = (etat: Etat) => capacite(TRANSPORT, etat.transport.niveau, effets(etat.transport).force);
-const capaciteVente = (etat: Etat) => capacite(VENTE, etat.vente.niveau, effets(etat.vente).force);
+const capaciteTransport = (etat: Etat) => capacite(TRANSPORT, etat.transport.niveau, effets(etat, 'transport').force);
+const capaciteVente = (etat: Etat) => capacite(VENTE, etat.vente.niveau, effets(etat, 'vente').force);
 
 /** Position du monte-charge en étages (0 = quai). */
 function positionMonteCharge(etat: Etat): number {

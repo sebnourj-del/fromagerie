@@ -1,13 +1,20 @@
 import { ATELIERS } from '../config/ateliers.ts';
+import { BOOSTS } from '../config/boosts.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { acheter, coutProchainAtelier, debloquerAtelier, offre, toucher, type ModeAchat } from '../core/actions.ts';
-import type { Cible, Etat } from '../core/etat.ts';
+import { etapeDe, type Cible, type Etat } from '../core/etat.ts';
 import { debits, productionAtelier, type Debits, type NomEtape } from '../core/formules.ts';
-import { effets } from '../core/managers.ts';
-import { formater, formaterDuree, formaterPrix, type Decimal } from '../core/nombres.ts';
+import { effets, metierDe } from '../core/managers.ts';
+import { formater, formaterDuree, formaterPrix, Decimal } from '../core/nombres.ts';
+import { bonusDuPalier, paliersFranchis, prochainPalier } from '../core/paliers.ts';
 import type { Evenement } from '../core/tick.ts';
-import { activer, bouton, creer, CUVE, ecrire, ENGRENAGE, icone, PIECE, SOURIS } from './dom.ts';
-import { EcranManagers } from './managers.ts';
+import { EcranBoutique } from './boutique.ts';
+import {
+  activer, bouton, CIBLE, creer, creerBarre, CUVE, ecrire, ENGRENAGE, icone, LINGOT, PANIER, PIECE, SOURIS,
+} from './dom.ts';
+import { EcranManagers, nomEtape } from './managers.ts';
+import { EcranObjectifs } from './objectifs.ts';
+import { textePalier } from './portraits.ts';
 import { PUITS, Scene, type Envol } from './scenes.ts';
 
 const MODES: readonly ModeAchat[] = [1, 10, 100, 'max'];
@@ -49,7 +56,12 @@ export class App {
   private readonly chaine = creer('main', 'chaine');
   private readonly production = creer('div', 'production');
   private readonly managers: EcranManagers;
-  private ongletManagers!: HTMLButtonElement;
+  private readonly objectifs: EcranObjectifs;
+  private readonly boutique: EcranBoutique;
+  private readonly lingots = creer('span');
+  private readonly boost = creer('span', 'pastille');
+  /** Onglet → sa page, et quand y montrer un « ! ». */
+  private readonly onglets: { bouton: HTMLButtonElement; page: HTMLElement; alerte: (etat: Etat) => boolean }[] = [];
   private readonly message = creer('div', 'message');
   private readonly cases = new Map<NomEtape, { racine: HTMLElement; valeur: HTMLElement }>();
   private minuterie = 0;
@@ -67,17 +79,23 @@ export class App {
         if (rangee) rangee.visible = entree.isIntersecting;
       }
     }, { root: this.chaine });
-    this.managers = new EcranManagers({
+    const communs = {
       lireEtat: liens.lireEtat,
       apresAction: () => this.apresAction(),
-      annoncer: (message) => this.annoncer(message),
-    });
-    this.managers.page.hidden = true;
+      annoncer: (message: string) => this.annoncer(message),
+    };
+    this.managers = new EcranManagers(communs);
+    this.objectifs = new EcranObjectifs(communs);
+    this.boutique = new EcranBoutique({ ...communs, voirManagers: () => this.ouvrirOnglet(this.managers.page) });
     this.message.setAttribute('role', 'status');
     this.message.popover = 'manual';
     this.production.append(this.chaine, this.creerQuantites());
-    racine.append(this.creerHaut(), this.creerDebits(), this.production, this.managers.page, this.creerOnglets(), this.message);
+    racine.append(
+      this.creerHaut(), this.creerDebits(), this.production, this.managers.page, this.objectifs.page, this.boutique.page,
+      this.creerOnglets(), this.message,
+    );
     this.reconstruire();
+    this.ouvrirOnglet(this.production);
   }
 
   // ---------- Construction ----------
@@ -85,7 +103,10 @@ export class App {
   private creerHaut(): HTMLElement {
     const reglages = bouton('carre', this.liens.ouvrirReglages, icone(ENGRENAGE));
     reglages.setAttribute('aria-label', 'Réglages');
-    return creer('header', 'haut', icone(PIECE), creer('div', 'sommes', this.pieces, this.revenu), reglages);
+    const bourse = bouton('bourse', () => this.ouvrirOnglet(this.boutique.page), icone(LINGOT), this.lingots);
+    bourse.setAttribute('aria-label', 'Lingots, ouvrir la boutique');
+    const ligne = creer('div', 'ligne-revenu', this.revenu, this.boost);
+    return creer('header', 'haut', icone(PIECE), creer('div', 'sommes', this.pieces, ligne), bourse, reglages);
   }
 
   private creerDebits(): HTMLElement {
@@ -101,19 +122,23 @@ export class App {
   }
 
   private creerOnglets(): HTMLElement {
-    const creerOnglet = (titre: string, image: string, page: HTMLElement) => {
-      const onglet = bouton('', () => {
-        for (const autre of [this.production, this.managers.page]) autre.hidden = autre !== page;
-        for (const b of barre.children) b.setAttribute('aria-pressed', String(b === onglet));
-        this.actualiser();
-      }, icone(image), titre);
-      onglet.setAttribute('aria-pressed', String(!page.hidden));
-      return onglet;
-    };
-    this.ongletManagers = creerOnglet('Managers', SOURIS, this.managers.page);
-    const barre = creer('nav', 'onglets', creerOnglet('Production', CUVE, this.production), this.ongletManagers);
+    const ajouter = (titre: string, image: string, page: HTMLElement, alerte: (etat: Etat) => boolean) =>
+      this.onglets.push({ bouton: bouton('', () => this.ouvrirOnglet(page), icone(image), titre), page, alerte });
+    ajouter('Production', CUVE, this.production, () => false);
+    ajouter('Managers', SOURIS, this.managers.page, (etat) => this.managers.aRecruter(etat));
+    ajouter('Objectifs', CIBLE, this.objectifs.page, (etat) => this.objectifs.aRecuperer(etat));
+    ajouter('Boutique', PANIER, this.boutique.page, (etat) => etat.rechargeBoost <= 0);
+    const barre = creer('nav', 'onglets', ...this.onglets.map((o) => o.bouton));
     barre.setAttribute('aria-label', 'Onglets');
     return barre;
+  }
+
+  private ouvrirOnglet(page: HTMLElement): void {
+    for (const onglet of this.onglets) {
+      onglet.page.hidden = onglet.page !== page;
+      onglet.bouton.setAttribute('aria-pressed', String(onglet.page === page));
+    }
+    this.actualiser();
   }
 
   private creerQuantites(): HTMLElement {
@@ -167,15 +192,28 @@ export class App {
     const sous = creer('div', 'sous');
     const achat = creerBoutonAchat(() => this.acheter(cible, carte));
     const poste = this.managers.creerPoste(cible);
+    const palier = this.creerPalier(cible);
     const carte = creer('div', 'carte',
-      creer('div', 'entete', poste.element, creer('div', 'infos', creer('div', 'titre', config.nom), sous)), achat.element);
+      creer('div', 'entete', poste.element, creer('div', 'infos', creer('div', 'titre', config.nom), sous)), palier.element, achat.element);
     this.miseAJour.push((etat, d) => {
       poste.actualiser(etat);
-      ecrire(sous, `Niv. ${etat[cible].niveau}`);
+      palier.actualiser(etat, sous);
       carte.classList.toggle('goulot', d.goulot === cible);
       this.actualiserAchat(achat, etat, cible, d);
     });
     return carte;
+  }
+
+  /** Barre vers le prochain palier, et texte « Niv. 32 / 50 ». */
+  private creerPalier(cible: Cible): { element: HTMLElement; actualiser: (etat: Etat, texte: HTMLElement) => void } {
+    const barre = creerBarre();
+    const actualiser = (etat: Etat, texte: HTMLElement) => {
+      const { niveau } = etapeDe(etat, cible);
+      const palier = prochainPalier(metierDe(cible), niveau);
+      ecrire(texte, `Niv. ${niveau} / ${palier.niveau}`);
+      barre.remplir(palier.avance);
+    };
+    return { element: barre.element, actualiser };
   }
 
   private creerAtelier(index: number): HTMLElement {
@@ -184,12 +222,13 @@ export class App {
     const debit = creer('div', 'detail');
     const poste = this.managers.creerPoste(index);
     const achat = creerBoutonAchat(() => this.acheter(index, achat.element));
-    const infos = creer('div', 'infos', niveau, debit);
+    const palier = this.creerPalier(index);
+    const infos = creer('div', 'infos', niveau, palier.element, debit);
     this.miseAJour.push((etat, d) => {
       const atelier = etat.ateliers[index]!;
-      const { production, cadence } = effets(atelier);
+      const { production, cadence } = effets(etat, index);
       poste.actualiser(etat);
-      ecrire(niveau, `Niv. ${atelier.niveau}`);
+      palier.actualiser(etat, niveau);
       ecrire(debit, `${formater(productionAtelier(config, atelier.niveau, production * cadence))}/s`);
       this.actualiserAchat(achat, etat, index, d);
     });
@@ -213,7 +252,14 @@ export class App {
   // ---------- Actions ----------
 
   private acheter(cible: Cible, aAnimer: HTMLElement): void {
-    if (!acheter(this.liens.lireEtat(), cible, this.mode)) return;
+    const etat = this.liens.lireEtat();
+    const avant = paliersFranchis(etapeDe(etat, cible).niveau);
+    if (!acheter(etat, cible, this.mode)) return;
+    const apres = paliersFranchis(etapeDe(etat, cible).niveau);
+    if (apres > avant) {
+      const bonus = Array.from({ length: apres - avant }, (_, i) => textePalier(bonusDuPalier(metierDe(cible), avant + i)));
+      this.annoncer(`${nomEtape(cible)} : palier ! ${bonus.join(' + ')}`);
+    }
     aAnimer.classList.remove('achete');
     void aAnimer.offsetWidth; // relance l'animation
     aAnimer.classList.add('achete');
@@ -262,9 +308,14 @@ export class App {
     const d = debits(etat);
     ecrire(this.pieces, formater(etat.pieces));
     const { revenu } = debits(etat, { seulementAuto: true });
-    ecrire(this.revenu, revenu.gt(0) ? `+${formater(revenu)} par seconde` : 'Touche les étapes pour produire');
-    this.ongletManagers.classList.toggle('alerte', this.managers.aRecruter(etat));
+    ecrire(this.revenu, revenu.gt(0) ? `+${formater(revenu)}/s` : 'Touche les étapes !');
+    ecrire(this.lingots, formater(new Decimal(etat.lingots)));
+    this.boost.hidden = etat.boost <= 0;
+    ecrire(this.boost, `×${BOOSTS.facteur} ${formaterDuree(etat.boost)}`);
+    for (const { bouton: b, alerte } of this.onglets) b.classList.toggle('alerte', alerte(etat));
     this.managers.actualiser(etat, d);
+    this.objectifs.actualiser(etat);
+    this.boutique.actualiser(etat);
     for (const [nom, { racine, valeur }] of this.cases) {
       ecrire(valeur, `${formater(d[nom])}/s`);
       racine.classList.toggle('goulot', d.goulot === nom);

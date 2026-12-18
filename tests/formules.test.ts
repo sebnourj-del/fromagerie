@@ -53,7 +53,7 @@ describe('débits', () => {
     etat.transport.niveau = 60;
     etat.vente.niveau = 60;
     expect(debits(etat).goulot).toBe('ateliers');
-    etat.ateliers[0]!.niveau = 1e6;
+    etat.ateliers[0]!.niveau = 1000;
     etat.vente.niveau = 1;
     const d = debits(etat);
     expect(d.goulot).toBe('vente');

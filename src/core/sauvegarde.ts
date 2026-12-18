@@ -1,6 +1,7 @@
 import { ATELIERS } from '../config/ateliers.ts';
+import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import type { Metier } from '../config/managers.ts';
-import { VERSION, type Etape, type Etat, type Navette, type Phase, type Recrue } from './etat.ts';
+import { nouveauxBonus, VERSION, type Etape, type Etat, type Navette, type Phase, type Recrue } from './etat.ts';
 import { configManager } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
@@ -9,6 +10,8 @@ type Brut = Record<string, unknown>;
 /** Une fonction par ancienne version : MIGRATIONS[1] transforme une sauvegarde v1 en v2. */
 export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
   1: versManagers,
+  /** v2 → v3 : lingots, boosts et objectifs partent de zéro. */
+  2: (brut) => ({ ...brut, ...nouveauxBonus() }),
 };
 
 /** v1 → v2 : tout tournait seul, donc chaque étape ouverte reçoit son manager commun. */
@@ -64,6 +67,14 @@ function recrues(v: unknown, metier: Metier): Recrue[] {
   return liste;
 }
 
+/** Les objectifs affichés : trois numéros différents, tous déjà distribués. */
+function objectifs(v: unknown, prochain: number): number[] {
+  if (!Array.isArray(v) || v.length !== OBJECTIFS_ACTIFS) throw new Error('Objectifs invalides');
+  const numeros = v.map((n) => entier(n, 0));
+  if (new Set(numeros).size !== numeros.length || numeros.some((n) => n >= prochain)) throw new Error('Objectifs invalides');
+  return numeros;
+}
+
 function etape(brut: Brut, metier: Metier): Etape {
   const equipe = recrues(brut.recrues, metier);
   const enPoste = equipe.find((r) => r.id === brut.enPoste)?.id ?? null;
@@ -111,6 +122,7 @@ export function deserialiser(texte: string): Etat {
   const ouverts = ateliers(brut.ateliers);
   const etage = entier(objet(brut.transport).etage, 1);
   if (etage > ouverts.length) throw new Error('Étage invalide');
+  const prochainObjectif = entier(brut.prochainObjectif, OBJECTIFS_ACTIFS);
   return {
     version: VERSION,
     pieces: grandNombre(brut.pieces),
@@ -122,5 +134,11 @@ export function deserialiser(texte: string): Etat {
     tempsJeu: nombre(brut.tempsJeu, 0),
     derniereVisite: nombre(brut.derniereVisite, 0),
     rechargeDoubler: nombre(brut.rechargeDoubler, 0),
+    lingots: entier(brut.lingots, 0),
+    boost: nombre(brut.boost, 0),
+    rechargeBoost: nombre(brut.rechargeBoost, 0),
+    capacitesLancees: entier(brut.capacitesLancees, 0),
+    objectifs: objectifs(brut.objectifs, prochainObjectif),
+    prochainObjectif,
   };
 }

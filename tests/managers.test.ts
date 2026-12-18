@@ -37,7 +37,7 @@ describe('recrutement', () => {
     recruter(etat, 0, 'caillette');
     expect(etat.ateliers[0]!.recrues).toHaveLength(1);
     expect(etat.ateliers[0]!.recrues[0]!.niveau).toBe(2);
-    expect(effets(etat.ateliers[0]!).production).toBeCloseTo(1.2, 10);
+    expect(effets(etat, 0).production).toBeCloseTo(1.2, 10);
   });
 
   it('un nouveau venu prend le poste, et on peut remettre l’ancien', () => {

@@ -14,7 +14,7 @@ export interface ConfigAtelier {
 }
 
 export const ATELIERS: readonly ConfigAtelier[] = [
-  { nom: 'Fromage frais', coutDeblocage: 0, coutBase: 8, facteurCout: 1.1, productionBase: 2, coutManager: 20, dureeCycle: 2 },
-  { nom: 'Tomme des caves', coutDeblocage: 600, coutBase: 110, facteurCout: 1.1, productionBase: 14, coutManager: 400, dureeCycle: 3 },
-  { nom: 'Bleu qui pique', coutDeblocage: 7500, coutBase: 1300, facteurCout: 1.1, productionBase: 95, coutManager: 6000, dureeCycle: 4 },
+  { nom: 'Fromage frais', coutDeblocage: 0, coutBase: 15, facteurCout: 1.15, productionBase: 2, coutManager: 20, dureeCycle: 2 },
+  { nom: 'Tomme des caves', coutDeblocage: 4000, coutBase: 600, facteurCout: 1.15, productionBase: 14, coutManager: 1500, dureeCycle: 3 },
+  { nom: 'Bleu qui pique', coutDeblocage: 150000, coutBase: 20000, facteurCout: 1.15, productionBase: 95, coutManager: 50000, dureeCycle: 4 },
 ];

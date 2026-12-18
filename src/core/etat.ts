@@ -1,8 +1,9 @@
 import { ATELIERS } from '../config/ateliers.ts';
+import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 /** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
 export interface Recrue {
@@ -59,6 +60,14 @@ export interface Etat {
   derniereVisite: number;
   /** Secondes avant le prochain « Doubler » gratuit. */
   rechargeDoubler: number;
+  lingots: number;
+  /** Secondes restantes du boost de revenus, et avant le prochain boost gratuit. */
+  boost: number;
+  rechargeBoost: number;
+  capacitesLancees: number;
+  /** Numéros des objectifs affichés, puis du prochain à distribuer. */
+  objectifs: number[];
+  prochainObjectif: number;
 }
 
 /** Une étape : le monte-charge, la camionnette, ou l'index d'un atelier. */
@@ -79,6 +88,13 @@ const nouvelleNavette = (): Navette =>
 
 export const nouvelAtelier = (): Atelier => ({ ...nouvelleEtape(), stock: new Decimal(0), progression: 0 });
 
+/** Tout ce que J3 a ajouté, aussi utilisé pour compléter les anciennes sauvegardes. */
+export const nouveauxBonus = () => ({
+  lingots: 0, boost: 0, rechargeBoost: 0, capacitesLancees: 0,
+  objectifs: Array.from({ length: OBJECTIFS_ACTIFS }, (_, i) => i),
+  prochainObjectif: OBJECTIFS_ACTIFS,
+});
+
 /** `maintenant` : heure en millisecondes, fournie par l'appelant pour garder ce code sans horloge. */
 export function nouvelEtat(maintenant = 0): Etat {
   return {
@@ -92,5 +108,6 @@ export function nouvelEtat(maintenant = 0): Etat {
     tempsJeu: 0,
     derniereVisite: maintenant,
     rechargeDoubler: 0,
+    ...nouveauxBonus(),
   };
 }

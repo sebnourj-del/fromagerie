@@ -1,6 +1,7 @@
+import { BOOSTS } from '../config/boosts.ts';
 import { ATELIERS, type ConfigAtelier } from '../config/ateliers.ts';
 import { TRANSPORT, VENTE, type ConfigNavette } from '../config/navettes.ts';
-import type { Etape, Etat } from './etat.ts';
+import { etapeDe, type Cible, type Etat } from './etat.ts';
 import { effets, estAutomatique, type Effets } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
@@ -64,18 +65,30 @@ interface OptionsDebits {
   seulementAuto?: boolean;
   /** Compter les capacités actives en ce moment. */
   capacites?: boolean;
+  /** Compter le boost de revenus en cours. */
+  boost?: boolean;
 }
 
-/** Débit de chaque étape. Le plus petit des trois fixe le revenu réel. */
-export function debits(etat: Etat, { seulementAuto = false, capacites = true }: OptionsDebits = {}): Debits {
-  const siActive = (etape: Etape, calcul: (e: Effets) => Decimal) =>
-    seulementAuto && !estAutomatique(etape) ? new Decimal(0) : calcul(effets(etape, capacites));
-  const ateliers = etat.ateliers.reduce((total, a, i) => total.add(siActive(a, (e) =>
+/** Ce qui multiplie le prix de vente du fromage. */
+export const multiplicateurRevenu = (etat: Etat): number => (etat.boost > 0 ? BOOSTS.facteur : 1);
+
+export function crediter(etat: Etat, gains: Decimal): void {
+  etat.pieces = etat.pieces.add(gains);
+  etat.gainsPartie = etat.gainsPartie.add(gains);
+}
+
+/** Débit de chaque étape. Le plus petit des trois fixe le revenu réel, boost compris. */
+export function debits(etat: Etat, options: OptionsDebits = {}): Debits {
+  const { seulementAuto = false, capacites = true, boost = true } = options;
+  const siActive = (cible: Cible, calcul: (e: Effets) => Decimal) =>
+    seulementAuto && !estAutomatique(etapeDe(etat, cible)) ? new Decimal(0) : calcul(effets(etat, cible, capacites));
+  const ateliers = etat.ateliers.reduce((total, a, i) => total.add(siActive(i, (e) =>
     productionAtelier(ATELIERS[i]!, a.niveau, e.production * e.cadence))), new Decimal(0));
-  const transport = siActive(etat.transport, (e) =>
+  const transport = siActive('transport', (e) =>
     debitNavette(TRANSPORT, etat.transport.niveau, TRANSPORT.distance * etat.ateliers.length, e));
-  const vente = siActive(etat.vente, (e) => debitNavette(VENTE, etat.vente.niveau, VENTE.distance, e));
-  const revenu = Decimal.min(ateliers, Decimal.min(transport, vente));
-  const goulot = revenu.eq(ateliers) ? 'ateliers' : revenu.eq(transport) ? 'transport' : 'vente';
+  const vente = siActive('vente', (e) => debitNavette(VENTE, etat.vente.niveau, VENTE.distance, e));
+  const plusPetit = Decimal.min(ateliers, Decimal.min(transport, vente));
+  const revenu = plusPetit.mul(boost ? multiplicateurRevenu(etat) : 1);
+  const goulot = plusPetit.eq(ateliers) ? 'ateliers' : plusPetit.eq(transport) ? 'transport' : 'vente';
   return { ateliers, transport, vente, revenu, goulot };
 }

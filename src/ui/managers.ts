@@ -4,11 +4,13 @@ import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { etapeDe, toutesLesCibles, type Cible, type Etat, type Recrue } from '../core/etat.ts';
 import { capacite, chargement, productionAtelier, type Debits } from '../core/formules.ts';
 import {
-  activerCapacite, candidats, configManager, coutRecrue, effets, estAutomatique, mettreEnPoste, recrueEnPoste, recruter,
+  activerCapacite, candidats, configManager, coutRecrue, coutRecrueLingots, effets, estAutomatique, metierDe, mettreEnPoste, recrueEnPoste, recruter,
+  type Monnaie,
 } from '../core/managers.ts';
 import { formater, formaterDuree, formaterPrix } from '../core/nombres.ts';
-import { activer, bouton, creer, creerFenetre, ecrire, icone, PLUS } from './dom.ts';
-import { effetCourt, portrait, texteCapacite, textePassif } from './portraits.ts';
+import { prochainPalier } from '../core/paliers.ts';
+import { activer, bouton, creer, creerFenetre, ecrire, icone, LINGOT, PLUS } from './dom.ts';
+import { effetCourt, portrait, texteCapacite, textePalier, textePassif } from './portraits.ts';
 
 interface Liens {
   lireEtat: () => Etat;
@@ -26,13 +28,13 @@ export function nomEtape(cible: Cible): string {
 
 function caracteristiques(etat: Etat, cible: Cible): string {
   const etape = etapeDe(etat, cible);
-  const e = effets(etape);
+  const e = effets(etat, cible);
   if (typeof cible === 'number') {
     const config = ATELIERS[cible]!;
     return `Niveau ${etape.niveau} · ${formater(productionAtelier(config, etape.niveau, e.production * e.cadence))}/s · une fournée toutes les ${config.dureeCycle} s`;
   }
   const config = cible === 'transport' ? TRANSPORT : VENTE;
-  return `Niveau ${etape.niveau} · porte ${formater(capacite(config, etape.niveau, e.force))} · charge ${formater(chargement(config, etape.niveau, e.force))}/s · ${config.travailleurs} souris`;
+  return `Niveau ${etape.niveau} · porte ${formater(capacite(config, etape.niveau, e.force))} · charge ${formater(chargement(config, etape.niveau, e.force))}/s · ${e.travailleurs} souris`;
 }
 
 function etatCapacite(recrue: Recrue): { texte: string; classe: 'prete' | 'active' | 'attente' } {
@@ -151,10 +153,15 @@ export class EcranManagers {
     const { recrues } = etapeDe(etat, cible);
     this.lignes = [];
     const stats = creer('p', 'aide');
-    this.lignes.push((courant) => ecrire(stats, caracteristiques(courant, cible)));
+    const palier = creer('p', 'aide');
+    this.lignes.push((courant) => {
+      const suivant = prochainPalier(metierDe(cible), etapeDe(courant, cible).niveau);
+      ecrire(stats, caracteristiques(courant, cible));
+      ecrire(palier, `Palier au niveau ${suivant.niveau} : ${textePalier(suivant.bonus)}`);
+    });
     const equipe = recrues.length === 0 ? [] : [creer('h3', '', 'Ton équipe'), ...recrues.map((r) => this.ligneRecrue(cible, r))];
     this.contenu.replaceChildren(
-      creer('h2', '', nomEtape(cible)), stats, ...equipe,
+      creer('h2', '', nomEtape(cible)), stats, palier, ...equipe,
       creer('h3', '', 'Candidats'),
       creer('p', 'aide', 'Choisis avant de payer. Un manager déjà dans l’équipe gagne un niveau. Les candidats changent après chaque recrutement.'),
       ...candidats(etat, cible).map((c) => this.ligneCandidat(cible, c)),
@@ -188,19 +195,24 @@ export class EcranManagers {
   private ligneCandidat(cible: Cible, config: ConfigManager): HTMLElement {
     const actuel = etapeDe(this.liens.lireEtat(), cible).recrues.find((r) => r.id === config.id);
     const prix = creer('span', 'ligne cerne');
-    const achat = bouton('achat', () => {
-      if (!recruter(this.liens.lireEtat(), cible, config.id)) return;
+    const engager = (monnaie: Monnaie) => {
+      if (!recruter(this.liens.lireEtat(), cible, config.id, monnaie)) return;
       this.liens.annoncer(actuel ? `${config.nom} passe niveau ${actuel.niveau} !` : `${config.nom} rejoint l’équipe !`);
       this.apresChangement(cible);
-    }, creer('span', 'ligne cerne', actuel ? `Niv. ${actuel.niveau + 1}` : 'Recruter'), prix);
+    };
+    const achat = bouton('achat', () => engager('pieces'), creer('span', 'ligne cerne', actuel ? `Niv. ${actuel.niveau + 1}` : 'Recruter'), prix);
+    const lingots = coutRecrueLingots(config.id);
+    const enLingots = bouton('achat prix-lingot', () => engager('lingots'), icone(LINGOT), creer('span', 'ligne cerne', String(lingots)));
+    enLingots.setAttribute('aria-label', `${config.nom} pour ${lingots} lingots`);
     this.lignes.push((etat, d) => {
       const cout = coutRecrue(etat, cible, config.id);
       const possible = cout.lte(etat.pieces);
       const attente = possible ? '' : ` · ${formaterDuree(cout.sub(etat.pieces).div(d.revenu).toNumber())}`;
       ecrire(prix, formaterPrix(cout) + attente);
       activer(achat, possible);
+      activer(enLingots, etat.lingots >= lingots);
     });
-    return this.creerLigne(config, (actuel?.niveau ?? 0) + 1, achat);
+    return this.creerLigne(config, (actuel?.niveau ?? 0) + 1, creer('div', 'achats', achat, enLingots));
   }
 
   private apresChangement(cible: Cible): void {

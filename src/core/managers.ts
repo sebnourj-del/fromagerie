@@ -1,8 +1,11 @@
-import { ATELIERS } from '../config/ateliers.ts';
+import { ATELIERS, type ConfigAtelier } from '../config/ateliers.ts';
+import { PRIX_LINGOTS } from '../config/boosts.ts';
 import { MANAGERS, RECRUTEMENT, type ConfigManager, type Metier } from '../config/managers.ts';
-import { TRANSPORT, VENTE } from '../config/navettes.ts';
-import { etapeDe, type Cible, type Etape, type Etat, type Recrue } from './etat.ts';
+import { TRANSPORT, VENTE, type ConfigNavette } from '../config/navettes.ts';
+import { PALIERS } from '../config/paliers.ts';
+import { etapeDe, toutesLesCibles, type Cible, type Etape, type Etat, type Recrue } from './etat.ts';
 import { Decimal } from './nombres.ts';
+import { bonusObtenus } from './paliers.ts';
 
 const PAR_ID = new Map(MANAGERS.map((m) => [m.id, m]));
 
@@ -13,29 +16,48 @@ export function configManager(id: string): ConfigManager {
 }
 
 export const metierDe = (cible: Cible): Metier => (typeof cible === 'number' ? 'ateliers' : cible);
+export function configDe(cible: Cible): ConfigAtelier | ConfigNavette {
+  return typeof cible === 'number' ? ATELIERS[cible]! : cible === 'transport' ? TRANSPORT : VENTE;
+}
+
 export const estAutomatique = (etape: Etape): boolean => etape.enPoste !== null;
 
 export function recrueEnPoste(etape: Etape): Recrue | null {
   return etape.recrues.find((r) => r.id === etape.enPoste) ?? null;
 }
 
-/** Multiplicateurs apportés par le manager en poste (1 = aucun effet ; `cout` est un diviseur). */
+/** Multiplicateurs d'une étape : paliers et manager en poste (1 = aucun effet ; `cout` est un diviseur). */
 export interface Effets {
   production: number;
   vitesse: number;
   force: number;
   cout: number;
   cadence: number;
+  /** Travailleurs d'une navette, paliers compris. `force` les compte déjà. */
+  travailleurs: number;
 }
 
-export function effets(etape: Etape, avecCapacite = true): Effets {
-  const total: Effets = { production: 1, vitesse: 1, force: 1, cout: 1, cadence: 1 };
+export function effets(etat: Etat, cible: Cible, avecCapacite = true): Effets {
+  const etape = etapeDe(etat, cible);
+  const total: Effets = { production: 1, vitesse: 1, force: 1, cout: 1, cadence: 1, travailleurs: 1 };
   const recrue = recrueEnPoste(etape);
-  if (!recrue) return total;
-  const { passif, capacite } = configManager(recrue.id);
-  total[passif.type] += passif.valeur * recrue.niveau;
-  if (avecCapacite && recrue.effet > 0) total[capacite.type] *= capacite.facteur;
+  if (recrue) {
+    const { passif, capacite } = configManager(recrue.id);
+    total[passif.type] += passif.valeur * recrue.niveau;
+    if (avecCapacite && recrue.effet > 0) total[capacite.type] *= capacite.facteur;
+  }
+  ajouterPaliers(total, cible, etape.niveau);
   return total;
+}
+
+function ajouterPaliers(total: Effets, cible: Cible, niveau: number): void {
+  const bonus = bonusObtenus(metierDe(cible), niveau);
+  total.production *= PALIERS.facteur ** bonus.production;
+  total.vitesse *= PALIERS.facteur ** bonus.vitesse;
+  const config = configDe(cible);
+  if (!('travailleurs' in config)) return;
+  total.travailleurs = config.travailleurs + bonus.travailleur;
+  total.force *= total.travailleurs / config.travailleurs;
 }
 
 // ---------- Recrutement ----------
@@ -48,17 +70,30 @@ export function candidats(etat: Etat, cible: Cible): ConfigManager[] {
 }
 
 export function coutRecrue(etat: Etat, cible: Cible, id: string): Decimal {
-  const base = typeof cible === 'number' ? ATELIERS[cible]! : cible === 'transport' ? TRANSPORT : VENTE;
   const rarete = RECRUTEMENT.prixRarete[configManager(id).rarete];
-  return Decimal.pow(RECRUTEMENT.facteur, etapeDe(etat, cible).recrutements).mul(base.coutManager * rarete);
+  return Decimal.pow(RECRUTEMENT.facteur, etapeDe(etat, cible).recrutements).mul(configDe(cible).coutManager * rarete);
 }
 
-/** Recrute un candidat. Un nouveau venu prend le poste ; un double monte d'un niveau. */
-export function recruter(etat: Etat, cible: Cible, id: string): boolean {
-  if (!candidats(etat, cible).some((c) => c.id === id)) return false;
+export const coutRecrueLingots = (id: string): number => PRIX_LINGOTS.manager[configManager(id).rarete];
+
+export type Monnaie = 'pieces' | 'lingots';
+
+function payerRecrue(etat: Etat, cible: Cible, id: string, monnaie: Monnaie): boolean {
+  if (monnaie === 'lingots') {
+    if (etat.lingots < coutRecrueLingots(id)) return false;
+    etat.lingots -= coutRecrueLingots(id);
+    return true;
+  }
   const cout = coutRecrue(etat, cible, id);
   if (cout.gt(etat.pieces)) return false;
   etat.pieces = etat.pieces.sub(cout);
+  return true;
+}
+
+/** Recrute un candidat. Un nouveau venu prend le poste ; un double monte d'un niveau. */
+export function recruter(etat: Etat, cible: Cible, id: string, monnaie: Monnaie = 'pieces'): boolean {
+  if (!candidats(etat, cible).some((c) => c.id === id)) return false;
+  if (!payerRecrue(etat, cible, id, monnaie)) return false;
   const etape = etapeDe(etat, cible);
   etape.recrutements++;
   const double = etape.recrues.find((r) => r.id === id);
@@ -85,12 +120,20 @@ export function activerCapacite(etat: Etat, cible: Cible): boolean {
   const { duree, recharge } = configManager(recrue.id).capacite;
   recrue.effet = duree;
   recrue.recharge = recharge;
+  etat.capacitesLancees++;
   return true;
 }
 
-export function avancerMinuteries(etape: Etape, secondes: number): void {
-  for (const recrue of etape.recrues) {
-    recrue.effet = Math.max(0, recrue.effet - secondes);
-    recrue.recharge = Math.max(0, recrue.recharge - secondes);
+/** Fait passer le temps sur toutes les minuteries du jeu. */
+export function avancerMinuteries(etat: Etat, secondes: number): void {
+  const apres = (reste: number) => Math.max(0, reste - secondes);
+  for (const cible of toutesLesCibles(etat)) {
+    for (const recrue of etapeDe(etat, cible).recrues) {
+      recrue.effet = apres(recrue.effet);
+      recrue.recharge = apres(recrue.recharge);
+    }
   }
+  etat.rechargeDoubler = apres(etat.rechargeDoubler);
+  etat.boost = apres(etat.boost);
+  etat.rechargeBoost = apres(etat.rechargeBoost);
 }

@@ -1,5 +1,6 @@
 import type { ConfigManager, Passif, Rarete } from '../config/managers.ts';
 import type { Capacite } from '../config/managers.ts';
+import { PALIERS, type BonusPalier } from '../config/paliers.ts';
 import { formaterDuree } from '../core/nombres.ts';
 import { icone } from './dom.ts';
 
@@ -28,6 +29,11 @@ export function textePassif({ type, valeur }: Passif, niveau: number): string {
   if (type === 'cout') return `Améliorations −${pourcent(1 - 1 / (1 + total))} %`;
   const noms = { production: 'Production', vitesse: 'Vitesse de trajet', force: 'Charge' };
   return `${noms[type]} +${pourcent(total)} %`;
+}
+
+export function textePalier(bonus: BonusPalier): string {
+  if (bonus === 'travailleur') return 'une souris de plus';
+  return `${bonus === 'production' ? 'production' : 'vitesse'} ×${PALIERS.facteur}`;
 }
 
 /** Version courte pour les petits boutons : « ×3 » ou « −50 % ». */

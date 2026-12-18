@@ -4,17 +4,32 @@
  */
 import { ATELIERS } from '../src/config/ateliers.ts';
 import { REGLES } from '../src/config/regles.ts';
-import { acheter, debloquerAtelier, offre, toucher } from '../src/core/actions.ts';
+import { acheter, debloquerAtelier, toucher } from '../src/core/actions.ts';
 import { etapeDe, nouvelEtat, toutesLesCibles, type Cible, type Etat } from '../src/core/etat.ts';
-import { debits } from '../src/core/formules.ts';
+import { acheterBoost, prendreBoostGratuit } from '../src/core/boosts.ts';
+import { coutCumule, debits, productionAtelier } from '../src/core/formules.ts';
 import { payerAbsence } from '../src/core/horsLigne.ts';
-import { activerCapacite, candidats, coutRecrue, estAutomatique, recruter } from '../src/core/managers.ts';
+import { activerCapacite, candidats, coutRecrue, effets, estAutomatique, recruter } from '../src/core/managers.ts';
 import { formater } from '../src/core/nombres.ts';
+import { recupererObjectif } from '../src/core/objectifs.ts';
+import { prochainPalier } from '../src/core/paliers.ts';
 import { tick } from '../src/core/tick.ts';
 
 const MINUTES = Number(process.argv[2] ?? 30);
 /** Une nouvelle recrue est achetée quand elle coûte moins que ce nombre de secondes de revenu. */
 const SECONDES_POUR_RECRUE = 30;
+
+/** Gain de débit par pièce dépensée, en visant un niveau ou le prochain palier. */
+function rentabilite(etat: Etat, index: number): number {
+  const config = ATELIERS[index]!;
+  const { niveau } = etat.ateliers[index]!;
+  const actuel = effets(etat, index).production;
+  const depart = productionAtelier(config, niveau, actuel);
+  const palier = prochainPalier('ateliers', niveau).niveau;
+  const jusquA = (cible: number, bonus: number) => productionAtelier(config, cible, bonus).sub(depart)
+    .div(coutCumule(config, niveau, cible - niveau)).toNumber();
+  return Math.max(jusquA(niveau + 1, palier === niveau + 1 ? actuel * 2 : actuel), jusquA(palier, actuel * 2));
+}
 
 /** Choisit le prochain achat ; 'ouvrir' désigne le prochain atelier. */
 function choisir(etat: Etat): Cible | 'ouvrir' {
@@ -23,7 +38,7 @@ function choisir(etat: Etat): Cible | 'ouvrir' {
   let choix: Cible | 'ouvrir' = 0;
   let meilleur = 0;
   etat.ateliers.forEach((_, i) => {
-    const rapport = ATELIERS[i]!.productionBase / offre(etat, i, 1).cout.toNumber();
+    const rapport = rentabilite(etat, i);
     if (rapport > meilleur) [meilleur, choix] = [rapport, i];
   });
   const prochain = ATELIERS[etat.ateliers.length];
@@ -36,6 +51,7 @@ const etat = nouvelEtat();
 const pas = 1 / REGLES.ticksParSeconde;
 let dernierAchat = 0;
 let plusLongueAttente = 0;
+let lingotsGagnes = 0;
 
 /** Vrai s'il faut encore économiser pour le premier manager d'une étape. */
 function gererEquipe(): boolean {
@@ -59,6 +75,9 @@ function agir(): void {
     toucher(etat, cible);
     activerCapacite(etat, cible);
   }
+  for (const place of etat.objectifs.keys()) lingotsGagnes += recupererObjectif(etat, place);
+  prendreBoostGratuit(etat);
+  if (etat.boost === 0) acheterBoost(etat);
 }
 
 function acheterTantQuePossible(): void {
@@ -89,4 +108,5 @@ for (let t = 1; t <= MINUTES * 60 * REGLES.ticksParSeconde; t++) {
 plusLongueAttente = Math.max(plusLongueAttente, etat.tempsJeu - dernierAchat);
 console.log(`\nPlus longue attente entre deux achats : ${minutes(plusLongueAttente)}`);
 console.log(`Gains de la partie : ${formater(etat.gainsPartie)}`);
+console.log(`Objectifs : ${etat.prochainObjectif - etat.objectifs.length} atteints, ${lingotsGagnes} lingots gagnés, ${etat.lingots} restants`);
 console.log(`Absence de 10 h ensuite : +${formater(payerAbsence(etat, 36000).gains)} (plafond de 2 h)`);

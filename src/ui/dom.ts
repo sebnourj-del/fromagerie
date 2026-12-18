@@ -38,6 +38,26 @@ export const PLUS = '<path d="M12 5h8v7h7v8h-7v7h-8v-7H5v-8h7z" fill="#fff"/>';
 export const CUVE = '<path d="M4 10h24q0 17-8 17h-8q-8 0-8-17z" fill="#f08a4b"/><ellipse cx="16" cy="10" rx="12" ry="3.500" fill="#fffdf2"/>';
 export const SOURIS = '<circle cx="7" cy="11" r="5" fill="#ffb3c4"/><circle cx="25" cy="11" r="5" fill="#ffb3c4"/><ellipse cx="16" cy="19" rx="11" ry="9" fill="#cdc9df"/><circle cx="12" cy="18" r=".8" fill="#2c2150"/><circle cx="20" cy="18" r=".8" fill="#2c2150"/><circle cx="16" cy="23" r="1.500" fill="#ff7d98"/>';
 
+export const LINGOT = '<path d="m8 9h16l5 14H3z" fill="#ffb52e"/><path d="m8 9h16l2 5H6z" fill="#ffe58a"/>';
+export const ECLAIR = '<path d="M19 2 6 18h8l-2 12 14-17h-9z" fill="#ffe14d"/>';
+export const CADEAU = '<path d="M4 13h24v16H4z" fill="#ff6b57"/><path d="M2 8h28v6H2z" fill="#ff8f7d"/><path d="M13 8h6v21h-6z" fill="#ffe14d"/><path d="M16 8Q8 8 8 4t8 4q8-8 8-4t-8 4z" fill="#ffe14d"/>';
+export const SABLIER = '<path d="M8 5h16q0 7-6 11 6 4 6 11H8q0-7 6-11-6-4-6-11z" fill="#c8f1ff"/><path d="M11 26q1-5 5-6 4 1 5 6z" fill="#ffc933" stroke-width="1.500"/><path d="M6 3h20v4H6zM6 25h20v4H6z" fill="#b8733a"/>';
+export const CIBLE = '<circle cx="16" cy="16" r="13" fill="#ff6b57"/><circle cx="16" cy="16" r="8" fill="#fff"/><circle cx="16" cy="16" r="3.500" fill="#ff6b57"/>';
+export const PANIER = '<path d="M4 12h24l-3 16H7z" fill="#e0a052"/><path d="M9 12q0-9 7-9t7 9" fill="none"/><path d="M6 18h20M7 23h18" fill="none" stroke-width="1.800"/>';
+
+/** Barre de progression. `remplir` ne touche au style que si l'affichage change. */
+export function creerBarre(): { element: HTMLElement; remplir: (part: number) => void } {
+  const plein = creer('span');
+  let affiche = -1;
+  const remplir = (part: number) => {
+    const arrondi = Math.round(Math.min(1, Math.max(0, part)) * 200) / 200;
+    if (arrondi === affiche) return;
+    affiche = arrondi;
+    plein.style.transform = `scaleX(${arrondi})`;
+  };
+  return { element: creer('div', 'barre', plein), remplir };
+}
+
 /** Fenêtre qui se ferme aussi en touchant à côté. */
 export function creerFenetre(): HTMLDialogElement {
   const fenetre = creer('dialog');

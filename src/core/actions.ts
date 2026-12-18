@@ -1,8 +1,7 @@
 import { ATELIERS } from '../config/ateliers.ts';
-import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { etapeDe, nouvelAtelier, type Cible, type Etape, type Etat } from './etat.ts';
 import { coutCumule, niveauxAchetables, type Prix } from './formules.ts';
-import { effets, estAutomatique } from './managers.ts';
+import { configDe, effets, estAutomatique } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
 export type ModeAchat = 1 | 10 | 100 | 'max';
@@ -15,8 +14,8 @@ export interface Offre {
 
 function etapeEtPrix(etat: Etat, cible: Cible): { etape: Etape; prix: Prix } {
   const etape = etapeDe(etat, cible);
-  const config = typeof cible === 'number' ? ATELIERS[cible]! : cible === 'transport' ? TRANSPORT : VENTE;
-  return { etape, prix: { coutBase: config.coutBase / effets(etape).cout, facteurCout: config.facteurCout } };
+  const config = configDe(cible);
+  return { etape, prix: { coutBase: config.coutBase / effets(etat, cible).cout, facteurCout: config.facteurCout } };
 }
 
 /** Ce que propose le bouton d'achat. En MAX sans argent, on montre le prix d'un niveau. */

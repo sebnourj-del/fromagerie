@@ -22,6 +22,7 @@ import { EcranPrestige } from './prestige.ts';
 import { PUITS } from './decors.ts';
 import { Scene, type Envol } from './scenes.ts';
 import { feter } from './fete.ts';
+import { creerRegle } from './regle.ts';
 import { ressentir } from './sensations.ts';
 import { Tutoriel } from './tutoriel.ts';
 
@@ -229,7 +230,11 @@ export class App {
   private creerSurface(): HTMLElement {
     const majs: MiseAJour[] = [];
     const cartes = creer('div', 'cartes', this.creerCarte('transport', majs), this.creerCarte('vente', majs));
-    return this.creerRangee('rangee surface', -1, 'vente', cartes, majs);
+    const regle = creerRegle({ lireEtat: this.liens.lireEtat, apresAction: () => this.apresAction(), annoncer: (m) => this.annoncer(m) });
+    majs.push((etat) => regle.actualiser(etat));
+    const surface = this.creerRangee('rangee surface', -1, 'vente', cartes, majs);
+    surface.append(regle.element);
+    return surface;
   }
 
   private creerCarte(cible: 'transport' | 'vente', majs: MiseAJour[]): HTMLElement {

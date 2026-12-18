@@ -129,7 +129,7 @@ describe('anciennes sauvegardes', () => {
   it('une partie J2 reçoit trois objectifs et zéro lingot', () => {
     const { lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif, ...v2 } = etatAutomatique();
     const etat = deserialiser(JSON.stringify({ ...v2, version: 2 }));
-    expect(etat).toMatchObject({ version: 6, lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif });
+    expect(etat).toMatchObject({ version: 7, lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif });
     expect(etat.ateliers[0]!.enPoste).toBe('presure');
   });
 
@@ -137,7 +137,7 @@ describe('anciennes sauvegardes', () => {
     const { region, ailleurs, ...v4 } = etatAutomatique();
     const etat = deserialiser(JSON.stringify({ ...v4, version: 4, objectifs: [25, 26, 30], prochainObjectif: 31, etoiles: '12' }));
     expect(etat).toMatchObject({ region, ailleurs, objectifs: [25, 27, 31], prochainObjectif: 32 });
-    expect(etat.etoiles.toNumber()).toBe(12);
+    expect(etat.etoiles.toNumber()).toBe(30);
     expect(objectif(26)).toMatchObject({ type: 'regions', valeur: 2 });
   });
 

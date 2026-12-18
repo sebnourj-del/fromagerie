@@ -5,6 +5,7 @@ import { etapeDe, type Cible, type Etat } from './etat.ts';
 import { multiplicateurPermanent } from './etoiles.ts';
 import { effets, estAutomatique, type Effets } from './managers.ts';
 import { Decimal } from './nombres.ts';
+import { prixDuMoment } from './regles.ts';
 
 export interface Prix {
   coutBase: number;
@@ -66,13 +67,14 @@ interface OptionsDebits {
   seulementAuto?: boolean;
   /** Compter les capacités actives en ce moment. */
   capacites?: boolean;
-  /** Compter le boost de revenus en cours. */
+  /** Compter le boost de revenus en cours et le prix du moment dans la région. */
   boost?: boolean;
 }
 
-/** Ce qui multiplie le prix de vente du fromage : étoiles, label et boost. */
-export function multiplicateurRevenu(etat: Etat, avecBoost = true): Decimal {
-  return multiplicateurPermanent(etat).mul(avecBoost && etat.boost > 0 ? BOOSTS.facteur : 1);
+/** Ce qui multiplie le prix de vente du fromage : étoiles et label, puis, si le joueur est là, boost et règle de la région. */
+export function multiplicateurRevenu(etat: Etat, present = true): Decimal {
+  const permanent = multiplicateurPermanent(etat);
+  return present ? permanent.mul((etat.boost > 0 ? BOOSTS.facteur : 1) * prixDuMoment(etat)) : permanent;
 }
 
 export function crediter(etat: Etat, gains: Decimal): void {

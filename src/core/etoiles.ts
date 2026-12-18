@@ -1,4 +1,4 @@
-import { AMELIORATIONS, EFFETS_ETOILES, PRESTIGE, type ConfigAmelioration, type IdAmelioration } from '../config/prestige.ts';
+import { AMELIORATIONS, EFFETS_ETOILES, type ConfigAmelioration, type IdAmelioration } from '../config/prestige.ts';
 import { REGIONS, type ConfigRegion, type IdRegion } from '../config/regions.ts';
 import type { Etat } from './etat.ts';
 import { Decimal } from './nombres.ts';
@@ -11,7 +11,10 @@ export function configAmelioration(id: IdAmelioration): ConfigAmelioration {
 
 export const configRegion = (id: IdRegion): ConfigRegion => REGIONS.find((r) => r.id === id)!;
 
-export const bonusParEtoile = (region: IdRegion): number => PRESTIGE.bonusParVente / configRegion(region).k;
+export function bonusParEtoile(region: IdRegion): number {
+  const { bonus, k } = configRegion(region);
+  return bonus / k;
+}
 
 /** Les étoiles de la région comptent toujours dans son bonus, même dépensées. */
 export function bonusEtoiles(etat: Etat): Decimal {

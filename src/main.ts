@@ -75,7 +75,7 @@ function revenirDAbsence(secondes: number): void {
 
 preparerInstallation();
 document.addEventListener('click', (e) => {
-  if (e.target instanceof Element && e.target.closest('button:not(.achat, .poste, .region)')) ressentir('clic');
+  if (e.target instanceof Element && e.target.closest('button:not(.achat, .poste, .region, .regle)')) ressentir('clic');
 });
 
 let retard = 0;

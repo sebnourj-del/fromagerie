@@ -5,6 +5,7 @@ import { plafondHorsLigneS } from './etoiles.ts';
 import { crediter, debits } from './formules.ts';
 import { avancerMinuteries, estAutomatique } from './managers.ts';
 import type { Decimal } from './nombres.ts';
+import { calmerRegion } from './regles.ts';
 
 export interface Retour {
   /** Durée réelle de l'absence, puis durée payée après le plafond. */
@@ -29,6 +30,7 @@ export function payerAbsence(etat: Etat, absence: number): Retour {
   const cibles = toutesLesCibles(etat);
   crediter(etat, gains);
   avancerMinuteries(etat, Math.max(0, absence));
+  calmerRegion(etat);
   return { absence, comptees, gains, equipeComplete: cibles.every((c) => estAutomatique(etapeDe(etat, c))) };
 }
 

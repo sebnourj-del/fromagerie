@@ -3,7 +3,7 @@ import { AMELIORATIONS } from '../config/prestige.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import { REGIONS, type IdRegion } from '../config/regions.ts';
 import type { Metier } from '../config/managers.ts';
-import { nouveauPrestige, nouveauxBonus, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
+import { nouveauPrestige, nouveauxBonus, nouvellesRegles, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
 import { configManager } from './managers.ts';
 import { ETAPES_TUTORIEL } from './tutoriel.ts';
 import { Decimal } from './nombres.ts';
@@ -19,6 +19,14 @@ export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
   4: versRegions,
   /** v5 → v6 : le tutoriel n'est montré qu'à ceux qui n'ont encore rien vendu. */
   5: (brut) => ({ ...brut, tutoriel: brut.gainsPartie === '0' && brut.prestiges === 0 ? 0 : ETAPES_TUTORIEL }),
+  /** v6 → v7 : chaque région a sa règle. Une étoile du Vallon rapporte 4 % au lieu de 10 % : on en donne 2,5 fois plus. */
+  6: (brut) => {
+    const ailleurs = objet(brut.ailleurs);
+    const convertir = (p: Brut): Brut => ({ ...p, etoiles: new Decimal(String(p.etoiles)).mul(2.5).ceil().toString() });
+    const converti = brut.region === 'vallon' ? convertir(brut)
+      : { ...brut, ailleurs: ailleurs.vallon ? { ...ailleurs, vallon: convertir(objet(ailleurs.vallon)) } : ailleurs };
+    return { ...converti, ...nouvellesRegles() };
+  },
 };
 
 /** Place de l'objectif « deuxième région », inséré dans la liste en v5. */
@@ -212,5 +220,8 @@ export function deserialiser(texte: string): Etat {
     prestiges: entier(brut.prestiges, 0),
     tutoriel,
     ameliorations: ameliorations(brut.ameliorations),
+    neige: entier(brut.neige, 0),
+    eruption: nombre(brut.eruption, 0),
+    rechargeEruption: nombre(brut.rechargeEruption, 0),
   };
 }

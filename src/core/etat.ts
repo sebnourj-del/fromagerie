@@ -5,7 +5,7 @@ import type { IdRegion } from '../config/regions.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 6;
+export const VERSION = 7;
 
 /** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
 export interface Recrue {
@@ -92,6 +92,11 @@ export interface Etat extends Partie {
   /** Étape du tutoriel en cours ; égale au nombre d'étapes une fois fini ou passé. */
   tutoriel: number;
   ameliorations: Record<IdAmelioration, number>;
+  /** Ventes d'affilée en Montagne : la taille de la boule de neige. */
+  neige: number;
+  /** Volcan : secondes restantes de l'éruption, et avant la prochaine. */
+  eruption: number;
+  rechargeEruption: number;
 }
 
 /** Une étape : le monte-charge, la camionnette, ou l'index d'un atelier. */
@@ -125,6 +130,9 @@ export const nouveauPrestige = () => ({
   ameliorations: Object.fromEntries(AMELIORATIONS.map((a) => [a.id, 0])) as Record<IdAmelioration, number>,
 });
 
+/** Compteurs des règles de région. */
+export const nouvellesRegles = () => ({ neige: 0, eruption: 0, rechargeEruption: 0 });
+
 /** Une fromagerie toute neuve. */
 export const nouvellePartie = (): Partie => ({
   pieces: new Decimal(REGLES.piecesDepart),
@@ -148,5 +156,6 @@ export function nouvelEtat(maintenant = 0): Etat {
     rechargeDoubler: 0,
     ...nouveauxBonus(),
     ...nouveauPrestige(),
+    ...nouvellesRegles(),
   };
 }

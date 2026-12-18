@@ -1,8 +1,12 @@
-import type { IdRegion } from '../config/regions.ts';
+import { REGLES_REGIONS, type IdRegion } from '../config/regions.ts';
+import type { Etat } from '../core/etat.ts';
+import { bonusNeige, maree } from '../core/regles.ts';
 import { aplat, boite, cylindre, degrade, ENCRE, forme, ligne, lueur, ovale, rond, trait, type Ctx } from './dessin.ts';
 
 /** Ce qui change d'une région à l'autre : l'extérieur, le sous-sol, la lumière et les objets des ateliers. */
 export interface Paysage {
+  /** Ce que la règle de la région anime dehors, derrière la camionnette. */
+  anime?: (c: Ctx, etat: Etat, l: number, sol: number, temps: number) => void;
   /** Ciel et arrière-plan, jusqu'à la ligne de sol. */
   fond: (c: Ctx, l: number, sol: number) => void;
   terre: [string, string];
@@ -194,6 +198,49 @@ function fondLune(c: Ctx, l: number, sol: number): void {
   }
 }
 
+// ---------- Règles animées ----------
+
+/** La boule de neige grossit à côté de la route. */
+function animerNeige(c: Ctx, etat: Etat, _l: number, sol: number): void {
+  const part = bonusNeige(etat) / REGLES_REGIONS.montagne.max;
+  if (part === 0) return;
+  const r = 4 + 13 * Math.sqrt(part);
+  const x = 130;
+  rond(c, x, sol - 2 - r, r, degrade(c, sol - 2 - 2 * r, sol - 2, '#ffffff', '#c3d8f3'), 1.6);
+  ovale(c, x - r * 0.3, sol - 2 - r * 1.35, r * 0.28, r * 0.2, '#ffffff');
+}
+
+/** À marée haute, la mer recouvre la plage. Elle monte et descend en trois secondes. */
+function animerMaree(c: Ctx, etat: Etat, l: number, sol: number, temps: number): void {
+  const { haute, depuis, reste } = maree(etat);
+  const niveau = haute ? Math.min(1, depuis / 3, reste / 3) : 0;
+  if (niveau <= 0) return;
+  const gauche = 78;
+  const droite = l - 92;
+  forme(c, degrade(c, sol - 24, sol - 2, '#56cbd8e6', '#8fe3dce6'), () => {
+    c.moveTo(gauche, sol - 3);
+    for (let i = 0; i <= 20; i++) {
+      const u = i / 20;
+      const vague = Math.sin(u * 16 + temps * 2.4) * 1.6;
+      c.lineTo(gauche + (droite - gauche) * u, sol - 3 - niveau * Math.sqrt(Math.sin(u * Math.PI)) * (19 + vague));
+    }
+    c.lineTo(droite, sol - 3);
+  }, 0);
+}
+
+/** Pendant l'éruption, des braises jaillissent du cratère. */
+function animerEruption(c: Ctx, etat: Etat, l: number, sol: number, temps: number): void {
+  if (etat.eruption <= 0) return;
+  const x = l / 2 + 12;
+  const y = sol - 118;
+  lueur(c, x, y, 66 + Math.sin(temps * 9) * 8, 'rgba(255,170,60,.85)');
+  for (let i = 0; i < 12; i++) {
+    const vie = (temps * 0.9 + i / 12) % 1;
+    const cote = ((i * 7) % 12) / 6 - 0.92;
+    rond(c, x + cote * vie * 78, y - 150 * vie * (0.95 - vie), 4.5 - vie * 2.5, i % 3 === 0 ? '#ffe27a' : '#ff7a35', 0);
+  }
+}
+
 // ---------- Vues par la fenêtre ----------
 
 const vueVallon = (c: Ctx, x: number, y: number): void => {
@@ -300,17 +347,17 @@ export const PAYSAGES: Record<IdRegion, Paysage> = {
     panneau: ['#7c4a2b', '#5a331d'],
   },
   montagne: {
-    fond: fondMontagne, vue: vueMontagne, objet: cloches, voile: '#dcecff59',
+    fond: fondMontagne, anime: animerNeige, vue: vueMontagne, objet: cloches, voile: '#dcecff59',
     terre: ['#8d94ad', '#5f6785'], cailloux: ['#a5acc4', '#767e9a'], route: ['#e9eef8', '#c3cfe6'], bordure: '#ffffff',
     panneau: ['#5c5f7d', '#41435f'],
   },
   mer: {
-    fond: fondMer, vue: vueMer, objet: bouee, voile: '#5fcbe04d',
+    fond: fondMer, anime: animerMaree, vue: vueMer, objet: bouee, voile: '#5fcbe04d',
     terre: ['#e3bd7c', '#b98850'], cailloux: ['#f2d59c', '#cc9f62'], route: ['#fff0c8', '#e8c88e'], bordure: '#f7dfa4',
     panneau: ['#2f6b7c', '#214c5b'],
   },
   volcan: {
-    fond: fondVolcan, vue: vueVolcan, objet: lampeDeLave, voile: '#ff6a334d',
+    fond: fondVolcan, anime: animerEruption, vue: vueVolcan, objet: lampeDeLave, voile: '#ff6a334d',
     terre: ['#63323a', '#3c1d28'], cailloux: ['#7d4242', '#e0592e'], route: ['#a0685c', '#75433f'], bordure: '#8a3f3a',
     panneau: ['#602d2c', '#41191d'],
   },

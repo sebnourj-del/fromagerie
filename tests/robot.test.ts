@@ -9,6 +9,7 @@ import { Decimal } from '../src/core/nombres.ts';
 import { recupererObjectif } from '../src/core/objectifs.ts';
 import { vendreFromagerie } from '../src/core/prestige.ts';
 import { voyager } from '../src/core/regions.ts';
+import { declencherEruption } from '../src/core/regles.ts';
 import { deserialiser, serialiser } from '../src/core/sauvegarde.ts';
 import { tick } from '../src/core/tick.ts';
 import { AMELIORATIONS } from '../src/config/prestige.ts';
@@ -36,6 +37,7 @@ function agir(etat: Etat, h: () => number, maintenant: number): void {
     () => debloquerAtelier(etat),
     () => recruter(etat, cible, parmi(candidats(etat, cible)).id, parmi(['pieces', 'lingots'] as const)),
     () => activerCapacite(etat, cible),
+    () => declencherEruption(etat),
     () => recupererObjectif(etat, Math.floor(h() * 3)),
     () => parmi([prendreBoostGratuit, acheterBoost, sauterDansLeTemps])(etat),
     () => acheterAmelioration(etat, parmi(AMELIORATIONS).id),

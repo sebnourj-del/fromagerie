@@ -3,6 +3,7 @@ import type { IdRegion } from '../config/regions.ts';
 import { caisseDeDepart, configRegion } from './etoiles.ts';
 import { placerEquipeDeDepart } from './managers.ts';
 import { Decimal } from './nombres.ts';
+import { calmerRegion } from './regles.ts';
 
 /** Étoiles gagnées si on vendait maintenant. Rien sous le seuil de la région. */
 export function etoilesPossibles({ gainsPartie, region }: Pick<Etat, 'gainsPartie' | 'region'>): Decimal {
@@ -27,6 +28,7 @@ export function vendreFromagerie(etat: Etat): Decimal {
   if (gagnees.lte(0)) return gagnees;
   Object.assign(etat, partieDeDepart(etat, etat.etoiles.add(gagnees)));
   etat.prestiges++;
+  calmerRegion(etat);
   placerEquipeDeDepart(etat);
   return gagnees;
 }

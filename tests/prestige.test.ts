@@ -30,16 +30,17 @@ describe('étoiles', () => {
     }
   });
 
-  it('chaque étoile ajoute 10 % aux ventes, même dépensée', () => {
+  it('chaque étoile ajoute son bonus aux ventes, même dépensée', () => {
     const etat = etatAutomatique();
     const avant = debits(etat).revenu;
     etat.etoiles = new Decimal(20);
-    expect(debits(etat).revenu.div(avant).toNumber()).toBeCloseTo(3, 10);
+    const attendu = 1 + 20 * (REGIONS[0]!.bonus / k);
+    expect(debits(etat).revenu.div(avant).toNumber()).toBeCloseTo(attendu, 10);
     expect(acheterAmelioration(etat, 'horsLigne')).toBe(true);
     expect(etoilesDisponibles(etat).toNumber()).toBeLessThan(20);
-    expect(debits(etat).revenu.div(avant).toNumber()).toBeCloseTo(3, 10);
+    expect(debits(etat).revenu.div(avant).toNumber()).toBeCloseTo(attendu, 10);
     for (let i = 0; i < 40000; i++) tick(etat, 0.1);
-    expect(etat.gainsPartie.div(4000).div(avant).toNumber()).toBeCloseTo(3, 1);
+    expect(etat.gainsPartie.div(4000).div(avant).toNumber()).toBeCloseTo(attendu, 1);
   });
 });
 

@@ -1,11 +1,3 @@
-export const PRESTIGE = {
-  /**
-   * Bonus de revenus apporté par les `k` étoiles d'une première vente, donc `bonusParVente / k` par étoile
-   * (+10 % au Vallon). Les régions lointaines donnent plus d'étoiles sans que leur rythme s'emballe.
-   */
-  bonusParVente: 0.5,
-};
-
 export type IdAmelioration = 'ventes' | 'prix' | 'equipe' | 'caisse' | 'horsLigne';
 
 export interface ConfigAmelioration {

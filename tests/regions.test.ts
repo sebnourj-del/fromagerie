@@ -51,14 +51,14 @@ describe('régions', () => {
     }
   });
 
-  it('une première vente donne le même bonus partout', () => {
-    for (const { id, k, seuil, multiplicateur } of REGIONS) {
+  it('une première vente donne le bonus prévu par la région', () => {
+    for (const { id, k, seuil, multiplicateur, bonus } of REGIONS) {
       const etat = Object.assign(voyageur(0), { region: id, gainsPartie: new Decimal(seuil) });
       const avant = debits(etatAutomatique()).revenu.mul(multiplicateur);
       expect(etoilesPossibles(etat).toNumber()).toBe(k);
       vendreFromagerie(etat);
       const apres = debits(Object.assign(etatAutomatique(), { region: id, etoiles: etat.etoiles })).revenu;
-      expect(apres.div(avant).toNumber()).toBeCloseTo(1.5, 8);
+      expect(apres.div(avant).toNumber()).toBeCloseTo(1 + bonus, 8);
     }
   });
 

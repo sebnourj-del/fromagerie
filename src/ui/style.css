@@ -91,6 +91,12 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .carte .titre { font-size: 13px; font-weight: 600; line-height: 1.1; }
 .carte .sous { white-space: nowrap; font-size: 12.5px; font-weight: 500; color: var(--texte-doux); }
 
+/* Panneau de la règle de région, dans le ciel. */
+.regle { position: absolute; left: calc(var(--puits) + 10px); top: 24px; display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 3px 12px 4px; border: 0; border-radius: 14px; background: #fff8eaf0; box-shadow: 0 2px 0 #b5763f, 0 4px 8px #3d190455; text-align: left; line-height: 1.2; font-size: 12.5px; white-space: nowrap; }
+.regle b { font-size: 14.5px; font-weight: 600; }
+.regle[data-ton="actif"] { background: #ffe58a; }
+.regle[data-ton="pret"] { background: linear-gradient(#ff9c5a, #e8513f); color: #fff; box-shadow: 0 3px 0 #972315, 0 5px 10px #3d190477; text-shadow: 0 1px 2px #00000066; }
+
 /* --- Boutons d'achat --- */
 .achat { min-width: 112px; min-height: 48px; padding: 4px 8px 6px; border: 0; border-radius: 15px; background: linear-gradient(#ffffff59, #ffffff00 45%), linear-gradient(var(--vert-haut), var(--vert-bas)); --bord: var(--vert-bord); box-shadow: 0 4px 0 var(--bord), 0 6px 8px #3d190440; font-weight: 600; line-height: 1.15; }
 .achat:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--bord); }

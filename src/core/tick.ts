@@ -4,6 +4,7 @@ import type { Etape, Etat, Navette, Phase } from './etat.ts';
 import { capacite, chargement, crediter, multiplicateurRevenu, productionAtelier } from './formules.ts';
 import { avancerMinuteries, effets, estAutomatique } from './managers.ts';
 import { Decimal } from './nombres.ts';
+import { apresVente } from './regles.ts';
 
 /** Ce qui vient de se passer, pour que l'affichage puisse réagir. */
 export interface Evenement {
@@ -102,6 +103,7 @@ function avancerVente(etat: Etat, dt: number, evenements: Evenement[]): void {
   const vendre = () => {
     const montant = vente.charge.mul(multiplicateurRevenu(etat));
     crediter(etat, montant);
+    apresVente(etat);
     evenements.push({ type: 'vente', montant });
     vente.charge = new Decimal(0);
     entrer(vente, 'retour', trajet);

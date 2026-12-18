@@ -4,6 +4,7 @@ import { etoilesTotales } from '../core/etoiles.ts';
 import { Decimal, formater } from '../core/nombres.ts';
 import { attenteDe, regionOuverte, voyager } from '../core/regions.ts';
 import { bouton, creer, ecrire, icone } from './dom.ts';
+import { TEXTES_REGLES } from './regle.ts';
 import { ressentir } from './sensations.ts';
 
 interface Liens {
@@ -96,7 +97,7 @@ export class EcranCarte {
     const gains = voyager(etat, id, Date.now());
     ressentir('voyage');
     this.liens.apresVoyage();
-    if (nouvelle) this.liens.annoncer(`Bienvenue ! ${nom} : une nouvelle fromagerie à bâtir.`);
+    if (nouvelle) this.liens.annoncer(`${nom} : ${id === 'vallon' ? 'une nouvelle fromagerie à bâtir.' : TEXTES_REGLES[id].explication}`);
     else if (gains?.gt(0)) this.liens.annoncer(`${nom} : +${formater(gains)} pièces en ton absence`);
   }
 
@@ -127,10 +128,11 @@ export class EcranCarte {
     const statut = ici ? 'ici' : attente ? 'installee' : ouverte ? 'nouvelle' : 'fermee';
     if (racine.dataset.statut !== statut) racine.dataset.statut = statut;
     const revenus = `Revenus ×${config.multiplicateur}`;
+    const regle = config.id === 'vallon' ? '' : ` · ${TEXTES_REGLES[config.id].nom}`;
     if (ici) ecrire(principal, 'Tu es ici');
     else if (attente) ecrire(principal, `+${formater(attente.gains)}${attente.pleine ? ' · plein !' : ''}`);
     else if (ouverte) ecrire(principal, 'À découvrir !');
     else ecrire(principal, `${formater(etoilesTotales(etat))} / ${formater(new Decimal(config.etoilesRequises))} étoiles`);
-    ecrire(detail, attente ? `${formater(attente.revenu)}/s · ${revenus.toLowerCase()}` : revenus);
+    ecrire(detail, attente ? `${formater(attente.revenu)}/s · ${revenus.toLowerCase()}` : revenus + regle);
   }
 }

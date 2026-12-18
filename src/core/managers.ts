@@ -7,6 +7,7 @@ import { etapeDe, toutesLesCibles, type Cible, type Etape, type Etat, type Recru
 import { remisePrix } from './etoiles.ts';
 import { Decimal } from './nombres.ts';
 import { bonusObtenus } from './paliers.ts';
+import { cadenceDuMoment, vitesseDeLaRegion } from './regles.ts';
 
 const PAR_ID = new Map(MANAGERS.map((m) => [m.id, m]));
 
@@ -48,6 +49,8 @@ export function effets(etat: Etat, cible: Cible, avecCapacite = true): Effets {
     if (avecCapacite && recrue.effet > 0) total[capacite.type] *= capacite.facteur;
   }
   total.cout *= remisePrix(etat);
+  total.vitesse *= vitesseDeLaRegion(etat, cible);
+  if (avecCapacite) total.cadence *= cadenceDuMoment(etat, cible);
   ajouterPaliers(total, cible, etape.niveau);
   return total;
 }
@@ -156,4 +159,6 @@ export function avancerMinuteries(etat: Etat, secondes: number): void {
   etat.rechargeDoubler = apresAttente(etat.rechargeDoubler, secondes);
   etat.boost = apresAttente(etat.boost, secondes);
   etat.rechargeBoost = apresAttente(etat.rechargeBoost, secondes);
+  etat.eruption = apresAttente(etat.eruption, secondes);
+  etat.rechargeEruption = apresAttente(etat.rechargeEruption, secondes);
 }

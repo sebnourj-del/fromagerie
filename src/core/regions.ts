@@ -5,12 +5,14 @@ import { crediter, debits } from './formules.ts';
 import { avancerCapacites, placerEquipeDeDepart } from './managers.ts';
 import { Decimal } from './nombres.ts';
 import { partieDeDepart } from './prestige.ts';
+import { calmerRegion } from './regles.ts';
 
 /** La carte apparaît après la première vente. */
 export const carteOuverte = (etat: Etat): boolean => etat.prestiges > 0;
 
+/** Une région où l'on est déjà installé reste ouverte, même si un équilibrage relève son prix. */
 export const regionOuverte = (etat: Etat, id: IdRegion): boolean =>
-  etoilesTotales(etat).gte(configRegion(id).etoilesRequises);
+  id === etat.region || etat.ailleurs[id] !== undefined || etoilesTotales(etat).gte(configRegion(id).etoilesRequises);
 
 /** Régions où une fromagerie est installée, celle affichée comprise. */
 export const regionsInstallees = (etat: Etat): number => 1 + Object.keys(etat.ailleurs).length;
@@ -48,6 +50,7 @@ export function voyager(etat: Etat, id: IdRegion, maintenant: number): Decimal |
   delete etat.ailleurs[id];
   Object.assign(etat, destination);
   etat.region = id;
+  calmerRegion(etat);
   if (!attente) {
     placerEquipeDeDepart(etat);
     return new Decimal(0);

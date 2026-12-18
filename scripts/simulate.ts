@@ -17,6 +17,7 @@ import { recupererObjectif } from '../src/core/objectifs.ts';
 import { prochainPalier } from '../src/core/paliers.ts';
 import { etoilesPossibles, vendreFromagerie } from '../src/core/prestige.ts';
 import { voyager } from '../src/core/regions.ts';
+import { declencherEruption } from '../src/core/regles.ts';
 import { tick } from '../src/core/tick.ts';
 
 const PRESTIGES = Number(process.argv[2] ?? 10);
@@ -91,6 +92,7 @@ function agir(): void {
     activerCapacite(etat, cible);
   }
   for (const place of etat.objectifs.keys()) lingotsGagnes += recupererObjectif(etat, place);
+  declencherEruption(etat);
   prendreBoostGratuit(etat);
   if (etat.boost === 0) acheterBoost(etat);
 }

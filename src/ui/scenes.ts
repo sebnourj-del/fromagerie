@@ -6,6 +6,7 @@ import { effets, estAutomatique } from '../core/managers.ts';
 import type { Decimal } from '../core/nombres.ts';
 import { ambiance, CENTRE_CUVE, CENTRE_PUITS, decorEtage, decorSurface, HAUTEUR_ETAGE, HAUTEUR_SURFACE, PUITS, SOL_ETAGE, SOL_SURFACE } from './decors.ts';
 import { boite, degrade, ENCRE, forme, ligne, meule, ombre, ovale, pile, reflet, rond, texteCerne, type Ctx } from './dessin.ts';
+import { PAYSAGES } from './paysages.ts';
 import { souris } from './souris.ts';
 
 /** Au-delà, l'œil ne voit plus la différence et le dessin coûte plus cher. */
@@ -111,7 +112,9 @@ function dessinerVente(c: Ctx, etat: Etat, l: number, temps: number): void {
   const trajet = phase === 'aller' ? avance : phase === 'retour' ? 1 - avance : 0;
   const roule = phase === 'aller' || phase === 'retour';
   const sens = phase === 'retour' ? -1 : 1;
-  camionnette(c, depart + (arrivee - depart) * trajet, SOL_SURFACE + 5, sens, temps, roule, charge.gt(0));
+  // Sur la Lune, la camionnette avance par petits bonds.
+  const bond = etat.region === 'lune' && roule ? Math.abs(Math.sin(temps * 3)) * 12 : 0;
+  camionnette(c, depart + (arrivee - depart) * trajet, SOL_SURFACE + 5 - bond, sens, temps, roule, charge.gt(0));
 }
 
 function dessinerEnvols(c: Ctx, envols: Envol[], l: number): void {
@@ -216,6 +219,7 @@ export class Scene {
   }
 
   private dessinerSurface(c: Ctx, etat: Etat, temps: number, envols: Envol[]): void {
+    PAYSAGES[this.region].anime?.(c, etat, this.largeur, SOL_SURFACE, temps);
     monteCharge(c, etat, 0, 58);
     pile(c, PUITS + 48, SOL_SURFACE, meulesVisibles(etat.quai, capaciteVente(etat)), ambiance(1));
     dessinerVente(c, etat, this.largeur, temps);

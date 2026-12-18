@@ -45,6 +45,12 @@ export const SABLIER = '<path d="M8 5h16q0 7-6 11 6 4 6 11H8q0-7 6-11-6-4-6-11z"
 export const CIBLE = '<circle cx="16" cy="16" r="13" fill="#ff6b57"/><circle cx="16" cy="16" r="8" fill="#fff"/><circle cx="16" cy="16" r="3.500" fill="#ff6b57"/>';
 export const PANIER = '<path d="M4 12h24l-3 16H7z" fill="#e0a052"/><path d="M9 12q0-9 7-9t7 9" fill="none"/><path d="M6 18h20M7 23h18" fill="none" stroke-width="1.800"/>';
 
+export const ETOILE = '<path d="m16 3 4 9 10 1-7.500 6.500 2.500 9.500-9-5-9 5 2.500-9.500L2 13l10-1z" fill="#ffe14d"/>';
+export const CAISSE = '<path d="M3 12h26v15H3z" fill="#c9803f"/><path d="M3 19h26" fill="none"/><circle cx="11" cy="9" r="5" fill="#ffc933"/><circle cx="20" cy="8" r="5" fill="#ffc933"/><path d="M3 12h26v3H3z" fill="#e0a052"/>';
+export const ETIQUETTE = '<path d="M4 4h12l13 13-12 12L4 16z" fill="#6fd07a"/><circle cx="10" cy="10" r="2.500" fill="#fff"/><path d="m13 20 7-5" stroke-width="3" fill="none"/>';
+export const RUBAN = '<path d="m10 18-3 12 9-4 9 4-3-12z" fill="#e2353f"/><circle cx="16" cy="12" r="10" fill="#ffc933"/><circle cx="16" cy="12" r="5" fill="#fff3b8"/>';
+export const LUNE = '<path d="M21 4a13 13 0 1 0 7 18A11 11 0 0 1 21 4z" fill="#ffe58a"/>';
+
 /** Barre de progression. `remplir` ne touche au style que si l'affichage change. */
 export function creerBarre(): { element: HTMLElement; remplir: (part: number) => void } {
   const plein = creer('span');

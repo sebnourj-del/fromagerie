@@ -13,8 +13,39 @@ export interface ConfigAtelier {
   dureeCycle: number;
 }
 
-export const ATELIERS: readonly ConfigAtelier[] = [
-  { nom: 'Fromage frais', coutDeblocage: 0, coutBase: 15, facteurCout: 1.15, productionBase: 2, coutManager: 20, dureeCycle: 2 },
-  { nom: 'Tomme des caves', coutDeblocage: 4000, coutBase: 600, facteurCout: 1.15, productionBase: 14, coutManager: 1500, dureeCycle: 3 },
-  { nom: 'Bleu qui pique', coutDeblocage: 150000, coutBase: 20000, facteurCout: 1.15, productionBase: 95, coutManager: 50000, dureeCycle: 4 },
+const NOMS = [
+  'Fromage frais', 'Tomme des caves', 'Bleu qui pique', 'Chèvre têtue', 'Meule géante',
+  'Fondue perpétuelle', 'Croûte fleurie', 'Gratin volcanique', 'Raclette turbo', 'Brebis rêveuse',
+  'Pâte qui file', 'Fromage fumé', 'Lune orangée', 'Carré croustillant', 'Boule de neige',
+  'Truffe noire', 'Cendré mystère', 'Fromage à trous', 'Trous sans fromage', 'Affiné cent ans',
+  'Crème royale', 'Perle de lait', 'Cave gelée', 'Meule dorée', 'Fromage musical',
+  'Bleu abyssal', 'Cœur coulant', 'Fromage-fusée', 'Meule quantique', 'Le Grand Fromage',
 ];
+
+/** Chaque atelier vaut plus que le précédent : valeur du premier × facteur^rang. */
+const ECHELLE = {
+  facteurCout: 1.13,
+  production: { base: 2, facteur: 7 },
+  coutBase: { base: 15, facteur: 25 },
+  /** Prix d'ouverture et du premier manager, en multiples du prix de base. */
+  deblocage: 8,
+  manager: 2,
+};
+
+/** Garde deux chiffres significatifs, pour des prix faciles à lire. */
+function arrondir(n: number): number {
+  return Number(n.toPrecision(2));
+}
+
+export const ATELIERS: readonly ConfigAtelier[] = NOMS.map((nom, rang) => {
+  const coutBase = arrondir(ECHELLE.coutBase.base * ECHELLE.coutBase.facteur ** rang);
+  return {
+    nom,
+    coutBase,
+    coutDeblocage: rang === 0 ? 0 : arrondir(coutBase * ECHELLE.deblocage),
+    facteurCout: ECHELLE.facteurCout,
+    productionBase: arrondir(ECHELLE.production.base * ECHELLE.production.facteur ** rang),
+    coutManager: arrondir(coutBase * ECHELLE.manager),
+    dureeCycle: 2 + (rang % 4),
+  };
+});

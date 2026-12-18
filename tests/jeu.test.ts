@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ATELIERS } from '../src/config/ateliers.ts';
 import { acheter, debloquerAtelier, offre, toucher } from '../src/core/actions.ts';
 import { nouvelAtelier, type Etat } from '../src/core/etat.ts';
 import { debits } from '../src/core/formules.ts';
@@ -67,11 +68,11 @@ describe('achats', () => {
 
   it('ouvre les ateliers dans l’ordre, puis s’arrête', () => {
     const etat = nouvelEtat();
-    etat.pieces = new Decimal(1e6);
-    expect(debloquerAtelier(etat)).toBe(true);
-    expect(debloquerAtelier(etat)).toBe(true);
     expect(debloquerAtelier(etat)).toBe(false);
-    expect(etat.ateliers).toHaveLength(3);
+    etat.pieces = new Decimal('1e60');
+    for (let i = 1; i < ATELIERS.length; i++) expect(debloquerAtelier(etat)).toBe(true);
+    expect(debloquerAtelier(etat)).toBe(false);
+    expect(etat.ateliers).toHaveLength(30);
   });
 });
 

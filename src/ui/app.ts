@@ -10,11 +10,12 @@ import { bonusDuPalier, paliersFranchis, prochainPalier } from '../core/paliers.
 import type { Evenement } from '../core/tick.ts';
 import { EcranBoutique } from './boutique.ts';
 import {
-  activer, bouton, CIBLE, creer, creerBarre, CUVE, ecrire, ENGRENAGE, icone, LINGOT, PANIER, PIECE, SOURIS,
+  activer, bouton, CIBLE, creer, creerBarre, CUVE, ecrire, ENGRENAGE, ETOILE, icone, LINGOT, PANIER, PIECE, SOURIS,
 } from './dom.ts';
 import { EcranManagers, nomEtape } from './managers.ts';
 import { EcranObjectifs } from './objectifs.ts';
 import { textePalier } from './portraits.ts';
+import { EcranPrestige } from './prestige.ts';
 import { PUITS, Scene, type Envol } from './scenes.ts';
 
 const MODES: readonly ModeAchat[] = [1, 10, 100, 'max'];
@@ -58,6 +59,7 @@ export class App {
   private readonly managers: EcranManagers;
   private readonly objectifs: EcranObjectifs;
   private readonly boutique: EcranBoutique;
+  private readonly prestige: EcranPrestige;
   private readonly lingots = creer('span');
   private readonly boost = creer('span', 'pastille');
   /** Onglet → sa page, et quand y montrer un « ! ». */
@@ -86,12 +88,14 @@ export class App {
     };
     this.managers = new EcranManagers(communs);
     this.objectifs = new EcranObjectifs(communs);
+    this.prestige = new EcranPrestige({ ...communs, apresVente: () => this.apresVente() });
     this.boutique = new EcranBoutique({ ...communs, voirManagers: () => this.ouvrirOnglet(this.managers.page) });
     this.message.setAttribute('role', 'status');
     this.message.popover = 'manual';
     this.production.append(this.chaine, this.creerQuantites());
     racine.append(
-      this.creerHaut(), this.creerDebits(), this.production, this.managers.page, this.objectifs.page, this.boutique.page,
+      this.creerHaut(), this.creerDebits(), this.production, this.managers.page, this.objectifs.page,
+      this.prestige.page, this.boutique.page,
       this.creerOnglets(), this.message,
     );
     this.reconstruire();
@@ -127,6 +131,7 @@ export class App {
     ajouter('Production', CUVE, this.production, () => false);
     ajouter('Managers', SOURIS, this.managers.page, (etat) => this.managers.aRecruter(etat));
     ajouter('Objectifs', CIBLE, this.objectifs.page, (etat) => this.objectifs.aRecuperer(etat));
+    ajouter('Prestige', ETOILE, this.prestige.page, (etat) => this.prestige.alerte(etat));
     ajouter('Boutique', PANIER, this.boutique.page, (etat) => etat.rechargeBoost <= 0);
     const barre = creer('nav', 'onglets', ...this.onglets.map((o) => o.bouton));
     barre.setAttribute('aria-label', 'Onglets');
@@ -178,7 +183,7 @@ export class App {
     scene.canvas.addEventListener('click', (e) =>
       toucher(this.liens.lireEtat(), e.offsetX < PUITS ? 'transport' : cibleTouchee));
     const racine = creer('section', classe, scene.canvas, contenu);
-    this.rangees.push({ racine, scene, visible: true });
+    this.rangees.push({ racine, scene, visible: false });
     return racine;
   }
 
@@ -239,7 +244,7 @@ export class App {
 
   private creerProchain(etat: Etat): HTMLElement {
     const config = ATELIERS[etat.ateliers.length];
-    if (!config) return creer('div', 'fin', 'Tous les ateliers sont ouverts. D’autres caves arrivent bientôt !');
+    if (!config) return creer('div', 'fin', 'Tous les ateliers sont ouverts. La montagne est pleine de fromage !');
     const achat = creerBoutonAchat(() => this.ouvrirAtelier());
     ecrire(achat.action, 'Ouvrir');
     this.miseAJour.push((courant, d) => {
@@ -269,6 +274,14 @@ export class App {
   private apresAction(): void {
     this.liens.sauver();
     this.actualiser();
+  }
+
+  private apresVente(): void {
+    this.envols = [];
+    this.liens.sauver();
+    this.reconstruire();
+    this.ouvrirOnglet(this.production);
+    this.chaine.scrollTop = 0;
   }
 
   private ouvrirAtelier(): void {
@@ -316,6 +329,7 @@ export class App {
     this.managers.actualiser(etat, d);
     this.objectifs.actualiser(etat);
     this.boutique.actualiser(etat);
+    this.prestige.actualiser(etat);
     for (const [nom, { racine, valeur }] of this.cases) {
       ecrire(valeur, `${formater(d[nom])}/s`);
       racine.classList.toggle('goulot', d.goulot === nom);

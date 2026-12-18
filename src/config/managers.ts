@@ -50,10 +50,13 @@ export const MANAGERS: readonly ConfigManager[] = [
 ];
 
 export const RECRUTEMENT = {
-  /** Multiplie le prix de base de l'étape selon la rareté. */
-  prixRarete: { commun: 1, rare: 4, épique: 15, légendaire: 60 } satisfies Record<Rarete, number>,
+  /**
+   * Multiplie le prix de base de l'étape selon la rareté. L'écart est grand exprès : si les légendaires
+   * étaient abordables d'entrée, leurs capacités couvriraient à elles seules les parties d'après-prestige.
+   */
+  prixRarete: { commun: 1, rare: 20, épique: 1000, légendaire: 1e5 } satisfies Record<Rarete, number>,
   /** Multiplie le prix après chaque recrutement dans la même étape. */
-  facteur: 2.5,
+  facteur: 3,
   /** Les trois candidats visibles, tour après tour. Aucun hasard : l'ordre est fixe. */
   tours: [
     ['commun', 'rare', 'épique'],

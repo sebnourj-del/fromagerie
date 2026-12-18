@@ -107,8 +107,8 @@ describe('hors ligne', () => {
     const { revenu } = debits(etat);
     expect(payerAbsence(etat, 600).gains.toNumber()).toBeCloseTo(revenu.toNumber() * 600, 6);
     const long = payerAbsence(etat, 30 * JOUR);
-    expect(long.comptees).toBe(HORS_LIGNE.plafondS);
-    expect(long.gains.toNumber()).toBeCloseTo(revenu.toNumber() * HORS_LIGNE.plafondS, 6);
+    expect(long.comptees).toBe(2 * 3600);
+    expect(long.gains.toNumber()).toBeCloseTo(revenu.toNumber() * 2 * 3600, 6);
     expect(etat.gainsPartie.eq(etat.pieces)).toBe(true);
   });
 

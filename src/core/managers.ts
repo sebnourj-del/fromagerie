@@ -4,6 +4,7 @@ import { MANAGERS, RECRUTEMENT, type ConfigManager, type Metier } from '../confi
 import { TRANSPORT, VENTE, type ConfigNavette } from '../config/navettes.ts';
 import { PALIERS } from '../config/paliers.ts';
 import { etapeDe, toutesLesCibles, type Cible, type Etape, type Etat, type Recrue } from './etat.ts';
+import { remisePrix } from './etoiles.ts';
 import { Decimal } from './nombres.ts';
 import { bonusObtenus } from './paliers.ts';
 
@@ -46,6 +47,7 @@ export function effets(etat: Etat, cible: Cible, avecCapacite = true): Effets {
     total[passif.type] += passif.valeur * recrue.niveau;
     if (avecCapacite && recrue.effet > 0) total[capacite.type] *= capacite.facteur;
   }
+  total.cout *= remisePrix(etat);
   ajouterPaliers(total, cible, etape.niveau);
   return total;
 }
@@ -96,6 +98,7 @@ export function recruter(etat: Etat, cible: Cible, id: string, monnaie: Monnaie 
   if (!payerRecrue(etat, cible, id, monnaie)) return false;
   const etape = etapeDe(etat, cible);
   etape.recrutements++;
+  etat.recrutementsTotal++;
   const double = etape.recrues.find((r) => r.id === id);
   if (double) double.niveau++;
   else {
@@ -110,6 +113,17 @@ export function mettreEnPoste(etat: Etat, cible: Cible, id: string): boolean {
   if (!etape.recrues.some((r) => r.id === id)) return false;
   etape.enPoste = id;
   return true;
+}
+
+/** Amélioration « Équipe de départ » : un manager commun offert aux premières étapes ouvertes. */
+export function placerEquipeDeDepart(etat: Etat): void {
+  for (const cible of toutesLesCibles(etat).slice(0, etat.ameliorations.equipe)) {
+    const etape = etapeDe(etat, cible);
+    if (etape.recrues.length > 0) continue;
+    const { id } = MANAGERS.find((m) => m.metier === metierDe(cible) && m.rarete === 'commun')!;
+    etape.recrues.push({ id, niveau: 1, effet: 0, recharge: 0 });
+    etape.enPoste = id;
+  }
 }
 
 // ---------- Capacités ----------

@@ -41,7 +41,7 @@ export class EcranBoutique {
       creerArticle(CADEAU, 'Boost offert', revenus, this.gratuit),
       creerArticle(ECLAIR, 'Boost', `${revenus}. Prolonge le boost en cours.`, this.boost),
       creerArticle(SABLIER, 'Saut dans le temps', this.saut, this.boutonSaut),
-      creerArticle(SOURIS, 'Managers', 'Chaque candidat peut aussi se payer en lingots.', bouton('simple', liens.voirManagers, 'Voir')),
+      creerArticle(SOURIS, 'Managers', 'Chaque candidat peut aussi se payer en lingots. Il reste jusqu’à la vente de la fromagerie.', bouton('simple', liens.voirManagers, 'Voir')),
     );
   }
 

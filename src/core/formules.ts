@@ -2,6 +2,7 @@ import { BOOSTS } from '../config/boosts.ts';
 import { ATELIERS, type ConfigAtelier } from '../config/ateliers.ts';
 import { TRANSPORT, VENTE, type ConfigNavette } from '../config/navettes.ts';
 import { etapeDe, type Cible, type Etat } from './etat.ts';
+import { multiplicateurPermanent } from './etoiles.ts';
 import { effets, estAutomatique, type Effets } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
@@ -69,8 +70,10 @@ interface OptionsDebits {
   boost?: boolean;
 }
 
-/** Ce qui multiplie le prix de vente du fromage. */
-export const multiplicateurRevenu = (etat: Etat): number => (etat.boost > 0 ? BOOSTS.facteur : 1);
+/** Ce qui multiplie le prix de vente du fromage : étoiles, label et boost. */
+export function multiplicateurRevenu(etat: Etat, avecBoost = true): Decimal {
+  return multiplicateurPermanent(etat).mul(avecBoost && etat.boost > 0 ? BOOSTS.facteur : 1);
+}
 
 export function crediter(etat: Etat, gains: Decimal): void {
   etat.pieces = etat.pieces.add(gains);
@@ -88,7 +91,7 @@ export function debits(etat: Etat, options: OptionsDebits = {}): Debits {
     debitNavette(TRANSPORT, etat.transport.niveau, TRANSPORT.distance * etat.ateliers.length, e));
   const vente = siActive('vente', (e) => debitNavette(VENTE, etat.vente.niveau, VENTE.distance, e));
   const plusPetit = Decimal.min(ateliers, Decimal.min(transport, vente));
-  const revenu = plusPetit.mul(boost ? multiplicateurRevenu(etat) : 1);
+  const revenu = plusPetit.mul(multiplicateurRevenu(etat, boost));
   const goulot = plusPetit.eq(ateliers) ? 'ateliers' : plusPetit.eq(transport) ? 'transport' : 'vente';
   return { ateliers, transport, vente, revenu, goulot };
 }

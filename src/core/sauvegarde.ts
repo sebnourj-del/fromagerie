@@ -1,7 +1,8 @@
 import { ATELIERS } from '../config/ateliers.ts';
+import { AMELIORATIONS } from '../config/prestige.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import type { Metier } from '../config/managers.ts';
-import { nouveauxBonus, VERSION, type Etape, type Etat, type Navette, type Phase, type Recrue } from './etat.ts';
+import { nouveauPrestige, nouveauxBonus, VERSION, type Etape, type Etat, type Navette, type Phase, type Recrue } from './etat.ts';
 import { configManager } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
@@ -12,7 +13,16 @@ export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
   1: versManagers,
   /** v2 → v3 : lingots, boosts et objectifs partent de zéro. */
   2: (brut) => ({ ...brut, ...nouveauxBonus() }),
+  3: versPrestige,
 };
+
+/** v3 → v4 : aucune étoile, mais les recrutements déjà faits comptent. */
+function versPrestige(brut: Brut): Brut {
+  if (!Array.isArray(brut.ateliers)) throw new Error('Ateliers invalides');
+  const etapes = [...brut.ateliers, brut.transport, brut.vente].map(objet);
+  const recrutementsTotal = etapes.reduce((total, e) => total + entier(e.recrutements, 0), 0);
+  return { ...brut, ...JSON.parse(JSON.stringify(nouveauPrestige())), recrutementsTotal };
+}
 
 /** v1 → v2 : tout tournait seul, donc chaque étape ouverte reçoit son manager commun. */
 function versManagers(brut: Brut): Brut {
@@ -65,6 +75,16 @@ function recrues(v: unknown, metier: Metier): Recrue[] {
   });
   if (new Set(liste.map((r) => r.id)).size !== liste.length) throw new Error('Manager en double');
   return liste;
+}
+
+function ameliorations(v: unknown): Etat['ameliorations'] {
+  const brut = objet(v);
+  const niveaux = nouveauPrestige().ameliorations;
+  for (const { id, max } of AMELIORATIONS) {
+    niveaux[id] = entier(brut[id] ?? 0, 0);
+    if (niveaux[id] > max) throw new Error('Amélioration invalide');
+  }
+  return niveaux;
 }
 
 /** Les objectifs affichés : trois numéros différents, tous déjà distribués. */
@@ -140,5 +160,10 @@ export function deserialiser(texte: string): Etat {
     capacitesLancees: entier(brut.capacitesLancees, 0),
     objectifs: objectifs(brut.objectifs, prochainObjectif),
     prochainObjectif,
+    recrutementsTotal: entier(brut.recrutementsTotal, 0),
+    etoiles: grandNombre(brut.etoiles),
+    etoilesDepensees: grandNombre(brut.etoilesDepensees),
+    prestiges: entier(brut.prestiges, 0),
+    ameliorations: ameliorations(brut.ameliorations),
   };
 }

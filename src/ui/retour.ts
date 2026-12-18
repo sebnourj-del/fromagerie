@@ -1,4 +1,3 @@
-import { HORS_LIGNE } from '../config/regles.ts';
 import type { Etat } from '../core/etat.ts';
 import { doubler, type Retour } from '../core/horsLigne.ts';
 import { formater, formaterDuree, formaterTemps } from '../core/nombres.ts';
@@ -30,7 +29,7 @@ export function creerRetour(lireEtat: () => Etat, apresAction: () => void): (ret
     const { rechargeDoubler } = lireEtat();
     const plafonne = retour.comptees < retour.absence;
     ecrire(gains, `+${formater(retour.gains)} pièces`);
-    ecrire(details, `Durée : ${formaterTemps(retour.absence)}.${plafonne ? ` Les souris travaillent seules ${formaterTemps(HORS_LIGNE.plafondS)} au maximum.` : ''}`);
+    ecrire(details, `Durée : ${formaterTemps(retour.absence)}.${plafonne ? ` Les souris travaillent seules ${formaterTemps(retour.comptees)} au maximum.` : ''}`);
     ecrire(note, retour.equipeComplete ? '' : 'Une étape sans manager n’a rien produit. Recrute pour gagner plus !');
     ecrire(bonus, rechargeDoubler > 0 ? `Doubler dans ${formaterDuree(rechargeDoubler)}` : 'Doubler gratuitement');
     activer(bonus, rechargeDoubler <= 0);

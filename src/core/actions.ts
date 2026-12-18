@@ -1,7 +1,7 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { etapeDe, nouvelAtelier, type Cible, type Etape, type Etat } from './etat.ts';
 import { coutCumule, niveauxAchetables, type Prix } from './formules.ts';
-import { configDe, effets, estAutomatique } from './managers.ts';
+import { configDe, effets, estAutomatique, placerEquipeDeDepart } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
 export type ModeAchat = 1 | 10 | 100 | 'max';
@@ -49,6 +49,7 @@ export function debloquerAtelier(etat: Etat): boolean {
   if (!cout || cout.gt(etat.pieces)) return false;
   payer(etat, cout);
   etat.ateliers.push(nouvelAtelier());
+  placerEquipeDeDepart(etat);
   return true;
 }
 

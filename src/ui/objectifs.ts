@@ -17,6 +17,7 @@ function texteObjectif(but: Objectif): string {
     case 'niveau': return `${nomEtape(but.cible)} : atteins le niveau ${but.valeur}`;
     case 'ateliers': return `Ouvre ${but.valeur} ateliers`;
     case 'gains': return `Gagne ${valeur} pièces dans cette partie`;
+    case 'prestiges': return but.valeur === 1 ? 'Vends ta fromagerie une première fois' : `Vends ta fromagerie ${but.valeur} fois en tout`;
     case 'recrutements': return but.valeur === 1 ? 'Recrute ton premier manager' : `Recrute ${but.valeur} managers (doubles compris)`;
     case 'capacites': return but.valeur === 1 ? 'Lance la capacité d’un manager' : `Lance ${but.valeur} capacités de managers`;
   }

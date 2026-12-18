@@ -8,8 +8,6 @@ export const REGLES = {
 } as const;
 
 export const HORS_LIGNE = {
-  /** Temps compté au maximum. La boutique de prestige (J4) le montera jusqu'à 24 h. */
-  plafondS: 2 * 3600,
   /** En dessous, un simple message remplace la fenêtre de retour. */
   fenetreMinS: 5 * 60,
   /** Attente entre deux « Doubler » gratuits. */

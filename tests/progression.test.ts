@@ -108,7 +108,7 @@ describe('objectifs', () => {
     activerCapacite(etat, 0);
     activerCapacite(etat, 0);
     expect(progres(etat, { type: 'capacites', valeur: 5, lingots: 1 })).toBe(1);
-    etat.vente.recrutements = 4;
+    etat.recrutementsTotal = 4;
     expect(progres(etat, { type: 'recrutements', valeur: 5, lingots: 1 })).toBe(4);
   });
 
@@ -125,11 +125,11 @@ describe('objectifs', () => {
   });
 });
 
-describe('sauvegarde v3', () => {
+describe('anciennes sauvegardes', () => {
   it('une partie J2 reçoit trois objectifs et zéro lingot', () => {
     const { lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif, ...v2 } = etatAutomatique();
     const etat = deserialiser(JSON.stringify({ ...v2, version: 2 }));
-    expect(etat).toMatchObject({ version: 3, lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif });
+    expect(etat).toMatchObject({ version: 4, lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif });
     expect(etat.ateliers[0]!.enPoste).toBe('presure');
   });
 

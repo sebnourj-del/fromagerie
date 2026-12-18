@@ -25,6 +25,11 @@ const AMBIANCES: readonly Ambiance[] = [
   { clair: '#fffdf2', fonce: '#e9dfc4', trous: '#d3c6a3', mur: ['#f6b25f', '#de8541'], brique: '#c96d30', sol: '#8c4a2b', tablier: '#3fa9f5' },
   { clair: '#ffd95c', fonce: '#eb9b1c', trous: '#c97a0c', mur: ['#63c3ab', '#358f86'], brique: '#267a75', sol: '#1f5a5c', tablier: '#ff6b57' },
   { clair: '#eaf3ff', fonce: '#b3c8ea', trous: '#4f7fd0', mur: ['#8d86e0', '#5d52b8'], brique: '#4b419f', sol: '#352c78', tablier: '#ffc933' },
+  { clair: '#fffaf0', fonce: '#d9cdb8', trous: '#8a7f78', mur: ['#f58fa8', '#cf5579'], brique: '#b5416a', sol: '#7c2a4c', tablier: '#6cc04a' },
+  { clair: '#ffc27a', fonce: '#e0752a', trous: '#b8541a', mur: ['#8fd16a', '#559b3f'], brique: '#478636', sol: '#2f5c2c', tablier: '#8d5be0' },
+  { clair: '#fff0a8', fonce: '#e8bf3c', trous: '#b98f16', mur: ['#ff8b6b', '#d14f45'], brique: '#b23b3b', sol: '#74262f', tablier: '#3fa9f5' },
+  { clair: '#ffffff', fonce: '#cfe0dc', trous: '#8fb5ad', mur: ['#6ab6f0', '#3a78c9'], brique: '#2f65b3', sol: '#22427c', tablier: '#ff9f2e' },
+  { clair: '#d7c4a8', fonce: '#8c6f58', trous: '#55402f', mur: ['#c99be8', '#8f57c0'], brique: '#7b47a9', sol: '#4d2a72', tablier: '#ffe14d' },
 ];
 
 export const ambiance = (index: number): Ambiance => AMBIANCES[index % AMBIANCES.length]!;

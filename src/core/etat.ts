@@ -1,9 +1,10 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
+import { AMELIORATIONS, type IdAmelioration } from '../config/prestige.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 3;
+export const VERSION = 4;
 
 /** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
 export interface Recrue {
@@ -68,6 +69,13 @@ export interface Etat {
   /** Numéros des objectifs affichés, puis du prochain à distribuer. */
   objectifs: number[];
   prochainObjectif: number;
+  /** Recrutements depuis toujours, prestiges compris. */
+  recrutementsTotal: number;
+  /** Étoiles gagnées depuis toujours (elles fixent le bonus), et celles déjà dépensées. */
+  etoiles: Decimal;
+  etoilesDepensees: Decimal;
+  prestiges: number;
+  ameliorations: Record<IdAmelioration, number>;
 }
 
 /** Une étape : le monte-charge, la camionnette, ou l'index d'un atelier. */
@@ -95,6 +103,12 @@ export const nouveauxBonus = () => ({
   prochainObjectif: OBJECTIFS_ACTIFS,
 });
 
+/** Tout ce que J4 a ajouté. */
+export const nouveauPrestige = () => ({
+  recrutementsTotal: 0, etoiles: new Decimal(0), etoilesDepensees: new Decimal(0), prestiges: 0,
+  ameliorations: Object.fromEntries(AMELIORATIONS.map((a) => [a.id, 0])) as Record<IdAmelioration, number>,
+});
+
 /** `maintenant` : heure en millisecondes, fournie par l'appelant pour garder ce code sans horloge. */
 export function nouvelEtat(maintenant = 0): Etat {
   return {
@@ -109,5 +123,6 @@ export function nouvelEtat(maintenant = 0): Etat {
     derniereVisite: maintenant,
     rechargeDoubler: 0,
     ...nouveauxBonus(),
+    ...nouveauPrestige(),
   };
 }

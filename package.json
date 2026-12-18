@@ -1,0 +1,26 @@
+{
+  "name": "fromagerie",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "verifier": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "build": "npm run verifier && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "simulate": "node scripts/simulate.ts"
+  },
+  "dependencies": {
+    "break_infinity.js": "^2.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -13,6 +13,7 @@ Petit jeu de fromagerie en solo, sans compte, sans pub et sans achat. La partie 
 | `npm run simulate` | Mesurer la durée des parties |
 | `npm run build` | Construire la version finale dans `dist/` |
 | `npm run preview` | Essayer cette version finale |
+| `npm run apk` | Construire l'application Android dans `apk/` |
 
 ## Jouer sur le téléphone, en Wi-Fi
 
@@ -39,8 +40,17 @@ Chaque `git push` suivant teste le jeu puis le met à jour. Le joueur reçoit la
 
 Le jeu marche ensuite sans connexion. Pour passer d'une adresse à une autre, copie ta partie dans les réglages : chaque adresse a sa propre sauvegarde.
 
+## Application Android (APK)
+
+`npm run apk` demande Java 17 et le SDK Android (plateforme 35, build-tools 35.0.0). Tout le jeu est dans le fichier, qui ne demande pas l'accès à Internet.
+
+- Avant une nouvelle version, augmente `version` dans `package.json`.
+- L'APK est signé avec la clé de test `.android/debug.keystore` de ton dossier utilisateur. Garde une copie de cette clé : sans elle, une mise à jour ne s'installe pas par-dessus l'ancienne version.
+- Cette clé ne convient pas au Play Store.
+
 ## Où changer quoi
 
 - `src/config/` : tous les chiffres du jeu
 - `src/core/` : les règles, sans affichage
 - `src/ui/` : l'affichage, les dessins et les sons
+- `android/` : l'enveloppe de l'application Android

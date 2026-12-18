@@ -1,7 +1,7 @@
 {
   "name": "fromagerie",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -11,6 +11,7 @@
     "verifier": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "build": "npm run verifier && vite build",
     "preview": "vite preview",
+    "apk": "npm run build && node scripts/apk.ts",
     "test": "vitest run",
     "simulate": "node scripts/simulate.ts"
   },

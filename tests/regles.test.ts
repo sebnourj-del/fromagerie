@@ -98,7 +98,7 @@ describe('règles des régions', () => {
   it('une sauvegarde v6 est reprise, et une région déjà installée reste ouverte', () => {
     const { neige: _n, eruption: _e, rechargeEruption: _r, ...v6 } = fromagerie('mer');
     const etat = deserialiser(JSON.stringify({ ...v6, version: 6 }));
-    expect(etat).toMatchObject({ version: 7, neige: 0, eruption: 0, rechargeEruption: 0 });
+    expect(etat).toMatchObject({ version: 8, neige: 0, eruption: 0, rechargeEruption: 0 });
     expect(regionOuverte(etat, 'mer')).toBe(true);
     voyager(etat, 'vallon', 1);
     expect(regionOuverte(etat, 'mer')).toBe(true);

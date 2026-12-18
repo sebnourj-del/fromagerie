@@ -1,9 +1,10 @@
 import { ATELIERS } from '../config/ateliers.ts';
+import { CAVE } from '../config/affinage.ts';
 import { AMELIORATIONS } from '../config/prestige.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import { REGIONS, type IdRegion } from '../config/regions.ts';
 import type { Metier } from '../config/managers.ts';
-import { nouveauPrestige, nouveauxBonus, nouvellesRegles, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
+import { nouvelAffinage, nouveauPrestige, nouveauxBonus, nouvellesRegles, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
 import { configManager } from './managers.ts';
 import { ETAPES_TUTORIEL } from './tutoriel.ts';
 import { Decimal } from './nombres.ts';
@@ -27,6 +28,8 @@ export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
       : { ...brut, ailleurs: ailleurs.vallon ? { ...ailleurs, vallon: convertir(objet(ailleurs.vallon)) } : ailleurs };
     return { ...converti, ...nouvellesRegles() };
   },
+  /** v7 → v8 : aucun affinage encore. */
+  7: (brut) => ({ ...brut, ...JSON.parse(JSON.stringify(nouvelAffinage())) }),
 };
 
 /** Place de l'objectif « deuxième région », inséré dans la liste en v5. */
@@ -102,14 +105,14 @@ function recrues(v: unknown, metier: Metier): Recrue[] {
   return liste;
 }
 
-function ameliorations(v: unknown): Etat['ameliorations'] {
+/** Niveaux d'une boutique d'améliorations, dans l'ordre de sa configuration. */
+function niveaux<Id extends string>(v: unknown, articles: readonly { id: Id; max: number }[]): Record<Id, number> {
   const brut = objet(v);
-  const niveaux = nouveauPrestige().ameliorations;
-  for (const { id, max } of AMELIORATIONS) {
-    niveaux[id] = entier(brut[id] ?? 0, 0);
-    if (niveaux[id] > max) throw new Error('Amélioration invalide');
-  }
-  return niveaux;
+  return Object.fromEntries(articles.map(({ id, max }) => {
+    const niveau = entier(brut[id] ?? 0, 0);
+    if (niveau > max) throw new Error('Amélioration invalide');
+    return [id, niveau];
+  })) as Record<Id, number>;
 }
 
 /** Les objectifs affichés : trois numéros différents, tous déjà distribués. */
@@ -219,9 +222,13 @@ export function deserialiser(texte: string): Etat {
     etoilesDepensees: grandNombre(brut.etoilesDepensees),
     prestiges: entier(brut.prestiges, 0),
     tutoriel,
-    ameliorations: ameliorations(brut.ameliorations),
+    ameliorations: niveaux(brut.ameliorations, AMELIORATIONS),
     neige: entier(brut.neige, 0),
     eruption: nombre(brut.eruption, 0),
     rechargeEruption: nombre(brut.rechargeEruption, 0),
+    affinages: entier(brut.affinages, 0),
+    meules: grandNombre(brut.meules),
+    meulesDepensees: grandNombre(brut.meulesDepensees),
+    cave: niveaux(brut.cave, CAVE),
   };
 }

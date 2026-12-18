@@ -1,4 +1,5 @@
 import { REGIONS, type IdRegion } from '../config/regions.ts';
+import { diviseurRegions } from './cave.ts';
 import type { Etat, Partie } from './etat.ts';
 import { configRegion, etoilesTotales, plafondHorsLigneS } from './etoiles.ts';
 import { crediter, debits } from './formules.ts';
@@ -10,9 +11,13 @@ import { calmerRegion } from './regles.ts';
 /** La carte apparaît après la première vente. */
 export const carteOuverte = (etat: Etat): boolean => etat.prestiges > 0;
 
+/** Étoiles à gagner en tout pour s'y installer, renommée comprise. */
+export const etoilesRequises = (etat: Etat, id: IdRegion): number =>
+  Math.ceil(configRegion(id).etoilesRequises / diviseurRegions(etat));
+
 /** Une région où l'on est déjà installé reste ouverte, même si un équilibrage relève son prix. */
 export const regionOuverte = (etat: Etat, id: IdRegion): boolean =>
-  id === etat.region || etat.ailleurs[id] !== undefined || etoilesTotales(etat).gte(configRegion(id).etoilesRequises);
+  id === etat.region || etat.ailleurs[id] !== undefined || etoilesTotales(etat).gte(etoilesRequises(etat, id));
 
 /** Régions où une fromagerie est installée, celle affichée comprise. */
 export const regionsInstallees = (etat: Etat): number => 1 + Object.keys(etat.ailleurs).length;

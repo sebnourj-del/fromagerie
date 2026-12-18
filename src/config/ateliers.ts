@@ -27,6 +27,8 @@ const ECHELLE = {
   facteurCout: 1.13,
   production: { base: 2, facteur: 7 },
   coutBase: { base: 15, facteur: 25 },
+  /** À partir de ce rang, les prix montent plus vite : ce sont les ateliers des affinages. */
+  rangsChers: { debut: 11, facteur: 60 },
   /** Prix d'ouverture et du premier manager, en multiples du prix de base. */
   deblocage: 8,
   manager: 2,
@@ -38,7 +40,9 @@ function arrondir(n: number): number {
 }
 
 export const ATELIERS: readonly ConfigAtelier[] = NOMS.map((nom, rang) => {
-  const coutBase = arrondir(ECHELLE.coutBase.base * ECHELLE.coutBase.facteur ** rang);
+  const { rangsChers } = ECHELLE;
+  const chers = Math.max(0, rang - rangsChers.debut + 1);
+  const coutBase = arrondir(ECHELLE.coutBase.base * ECHELLE.coutBase.facteur ** (rang - chers) * rangsChers.facteur ** chers);
   return {
     nom,
     coutBase,

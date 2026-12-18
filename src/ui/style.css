@@ -91,6 +91,15 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .carte .titre { font-size: 13px; font-weight: 600; line-height: 1.1; }
 .carte .sous { white-space: nowrap; font-size: 12.5px; font-weight: 500; color: var(--texte-doux); }
 
+/* Choix entre la vente et l'affinage, en haut de l'onglet Prestige. */
+.volets { display: flex; gap: 8px; margin-bottom: 12px; }
+.volets button { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border: 0; border-radius: 16px; background: #f0dcb4; color: var(--texte-doux); font-size: 16px; font-weight: 600; }
+.volets button[aria-pressed="true"] { background: linear-gradient(var(--miel-haut), #ffb52e); color: var(--encre); box-shadow: 0 3px 0 var(--miel-bord); }
+.volets svg { width: 24px; height: 24px; }
+.volets .alerte::after { content: '!'; position: absolute; top: -6px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: #e2353f; color: #fff; font-size: 15px; line-height: 22px; text-align: center; }
+.prix-meule { background: linear-gradient(#ffffff59, #ffffff00 45%), linear-gradient(#f59a3c, #cf5f17); --bord: #8f3c0a; }
+.prix-meule:disabled { background: var(--gris); }
+
 /* Panneau de la règle de région, dans le ciel. */
 .regle { position: absolute; left: calc(var(--puits) + 10px); top: 24px; display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 3px 12px 4px; border: 0; border-radius: 14px; background: #fff8eaf0; box-shadow: 0 2px 0 #b5763f, 0 4px 8px #3d190455; text-align: left; line-height: 1.2; font-size: 12.5px; white-space: nowrap; }
 .regle b { font-size: 14.5px; font-weight: 600; }
@@ -155,7 +164,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .poste[data-capacite="attente"] .legende { background: #e5d8c2; }
 .poste[data-capacite="attente"] .visage { filter: saturate(.45) brightness(.85); }
 .page { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 10px 12px; background: var(--page); }
-.page > .aide { color: var(--texte-doux); text-align: center; margin: 0 8px 10px; }
+.page .aide { color: var(--texte-doux); text-align: center; margin: 0 8px 10px; }
 .aide { font-size: 14px; line-height: 1.35; }
 .etape, .candidat { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 10px; border-radius: 19px; background: var(--creme); box-shadow: 0 2px 0 var(--trait), var(--ombre); }
 .candidat { background: #fff; padding: 8px; }

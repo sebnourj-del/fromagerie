@@ -3,6 +3,8 @@ import { acheter, debloquerAtelier, toucher, type ModeAchat } from '../src/core/
 import { acheterBoost, prendreBoostGratuit, sauterDansLeTemps } from '../src/core/boosts.ts';
 import { nouvelEtat, toutesLesCibles, type Etat } from '../src/core/etat.ts';
 import { acheterAmelioration } from '../src/core/etoiles.ts';
+import { affiner } from '../src/core/affinage.ts';
+import { acheterCave } from '../src/core/cave.ts';
 import { doubler, payerAbsence } from '../src/core/horsLigne.ts';
 import { activerCapacite, candidats, recruter } from '../src/core/managers.ts';
 import { Decimal } from '../src/core/nombres.ts';
@@ -12,6 +14,7 @@ import { voyager } from '../src/core/regions.ts';
 import { declencherEruption } from '../src/core/regles.ts';
 import { deserialiser, serialiser } from '../src/core/sauvegarde.ts';
 import { tick } from '../src/core/tick.ts';
+import { CAVE } from '../src/config/affinage.ts';
 import { AMELIORATIONS } from '../src/config/prestige.ts';
 import { REGIONS } from '../src/config/regions.ts';
 
@@ -42,6 +45,8 @@ function agir(etat: Etat, h: () => number, maintenant: number): void {
     () => parmi([prendreBoostGratuit, acheterBoost, sauterDansLeTemps])(etat),
     () => acheterAmelioration(etat, parmi(AMELIORATIONS).id),
     () => { if (h() < 0.05) vendreFromagerie(etat); },
+    () => { if (h() < 0.02) affiner(etat); },
+    () => acheterCave(etat, parmi(CAVE).id),
     () => { if (h() < 0.1) voyager(etat, parmi(REGIONS).id, maintenant); },
     () => { if (h() < 0.1) doubler(etat, payerAbsence(etat, h() * 1e5)); },
     // Un coup de pouce, pour visiter aussi la fin du jeu.

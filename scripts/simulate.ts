@@ -2,25 +2,31 @@
  * Joue tout seul pendant dix prestiges au Vallon, puis quelques-uns dans chaque région, avec une stratégie simple : un manager par étape dès que
  * possible, puis améliorer le goulot au meilleur rapport gain / prix, et vendre quand les étoiles doublent.
  * Usage : npm run simulate -- [nombre de prestiges]
+ *         npm run simulate -- campagne [heures] : une partie complète, de région en région et d'affinage en affinage.
  */
+import { CAVE } from '../src/config/affinage.ts';
 import { ATELIERS } from '../src/config/ateliers.ts';
 import { AMELIORATIONS } from '../src/config/prestige.ts';
 import { REGIONS, type ConfigRegion } from '../src/config/regions.ts';
 import { acheter, debloquerAtelier, toucher } from '../src/core/actions.ts';
+import { affiner, meulesPossibles, seuilAffinage } from '../src/core/affinage.ts';
 import { acheterBoost, prendreBoostGratuit } from '../src/core/boosts.ts';
+import { acheterCave, coutCave } from '../src/core/cave.ts';
 import { etapeDe, nouvelEtat, toutesLesCibles, type Cible } from '../src/core/etat.ts';
-import { acheterAmelioration, coutAmelioration } from '../src/core/etoiles.ts';
+import { acheterAmelioration, coutAmelioration, etoilesTotales } from '../src/core/etoiles.ts';
 import { coutCumule, debits, productionAtelier } from '../src/core/formules.ts';
 import { activerCapacite, candidats, coutRecrue, effets, estAutomatique, recruter } from '../src/core/managers.ts';
 import { Decimal, formater } from '../src/core/nombres.ts';
 import { recupererObjectif } from '../src/core/objectifs.ts';
 import { prochainPalier } from '../src/core/paliers.ts';
 import { etoilesPossibles, vendreFromagerie } from '../src/core/prestige.ts';
-import { voyager } from '../src/core/regions.ts';
+import { etoilesRequises, regionOuverte, voyager } from '../src/core/regions.ts';
 import { declencherEruption } from '../src/core/regles.ts';
 import { tick } from '../src/core/tick.ts';
 
-const PRESTIGES = Number(process.argv[2] ?? 10);
+const CAMPAGNE = process.argv[2] === 'campagne';
+const PRESTIGES = CAMPAGNE ? 0 : Number(process.argv[2] ?? 10);
+const HEURES = Number(process.argv[3] ?? 100);
 /** Le joueur simulé agit deux fois par seconde. */
 const PAS = 0.5;
 const PRESTIGES_PAR_REGION = 5;
@@ -103,7 +109,8 @@ function acheterTantQuePossible(): void {
     const choix = choisir();
     if (!(choix === 'ouvrir' ? debloquerAtelier(etat) : acheter(etat, choix, 1))) return;
     noterAchat();
-    if (choix === 'ouvrir' && etat.prestiges === 0) {
+    if (choix === 'ouvrir' && CAMPAGNE) noterRecord();
+    if (choix === 'ouvrir' && etat.prestiges === 0 && !CAMPAGNE) {
       console.log(`  Atelier ${String(etat.ateliers.length).padStart(2)} ouvert à ${minutes(tempsPartie()).padStart(8)}  (${formater(debits(etat).revenu)}/s)`);
     }
   }
@@ -156,6 +163,76 @@ function essayerRegion({ id, nom, etoilesRequises, multiplicateur }: ConfigRegio
   voyager(etat, id, 0);
   console.log(`\n${nom} (×${multiplicateur}), dès ${etoilesRequises} étoiles`);
   jouerPrestiges(PRESTIGES_PAR_REGION);
+}
+
+// ---------- Campagne ----------
+
+let record = 0;
+const heures = () => `${(etat.tempsJeu / 3600).toFixed(1).padStart(5)} h`;
+
+function noterRecord(): void {
+  if (etat.ateliers.length <= record) return;
+  record = etat.ateliers.length;
+  if (record % 5 === 0) console.log(`  ${heures()} : atelier ${record} ouvert pour la première fois`);
+}
+
+/** Achète l'amélioration de cave la moins chère tant qu'il reste des meules. */
+function depenserMeules(): void {
+  for (;;) {
+    const prix = CAVE.map(({ id }) => ({ id, cout: coutCave(etat, id) ?? Infinity })).sort((a, b) => a.cout - b.cout);
+    if (!acheterCave(etat, prix[0]!.id)) return;
+  }
+}
+
+/** Va dans la dernière région ouverte. Les gains des régions quittées sont négligés. */
+function avancer(): void {
+  const but = REGIONS.filter(({ id }) => regionOuverte(etat, id)).at(-1)!.id;
+  if (but === etat.region) return;
+  voyager(etat, but, 0);
+  if (etat.affinages === 0) console.log(`  ${heures()} : arrivée, ${but}`);
+}
+
+/** Vend quand les étoiles doublent, ou dès que la vente ouvre la région suivante. */
+function venteUtile(): boolean {
+  const possibles = etoilesPossibles(etat);
+  if (possibles.lte(0)) return false;
+  const suivante = REGIONS.find(({ id }) => !regionOuverte(etat, id));
+  return possibles.gte(etat.etoiles) || (suivante !== undefined && possibles.add(etoilesTotales(etat)).gte(etoilesRequises(etat, suivante.id)))
+    // ou dès que la vente permet d'affiner
+    || possibles.add(etoilesTotales(etat)).gte(seuilAffinage(etat.affinages));
+}
+
+function jouerCampagne(): void {
+  let debut = 0;
+  let ventes = 0;
+  let pire = 0;
+  while (etat.tempsJeu < HEURES * 3600 && record < ATELIERS.length) {
+    debutPartie = dernierAchat = etat.tempsJeu;
+    plusLongueAttente = 0;
+    while (!venteUtile() && etat.tempsJeu < HEURES * 3600) {
+      agir();
+      tick(etat, PAS);
+      acheterTantQuePossible();
+    }
+    pire = Math.max(pire, plusLongueAttente);
+    vendreFromagerie(etat);
+    ventes++;
+    depenserEtoiles();
+    avancer();
+    if (meulesPossibles(etat).lte(0)) continue;
+    const gagnees = affiner(etat);
+    depenserMeules();
+    const cave = CAVE.map(({ id }) => etat.cave[id]).join('/');
+    console.log(`${heures()} : affinage ${etat.affinages} après ${((etat.tempsJeu - debut) / 3600).toFixed(1)} h et ${ventes} ventes, +${formater(gagnees)} meules (${formater(etat.meules)}), cave ${cave}, attente max ${minutes(pire)}`);
+    avancer();
+    [debut, ventes, pire] = [etat.tempsJeu, 0, 0];
+  }
+  console.log(`Fin à ${heures()} : ${record} ateliers au mieux, ${lingotsGagnes} lingots gagnés`);
+}
+
+if (CAMPAGNE) {
+  jouerCampagne();
+  process.exit();
 }
 
 console.log(`${REGIONS[0]!.nom}, première partie`);

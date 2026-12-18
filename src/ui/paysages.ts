@@ -1,6 +1,6 @@
-import { REGLES_REGIONS, type IdRegion } from '../config/regions.ts';
+import type { IdRegion } from '../config/regions.ts';
 import type { Etat } from '../core/etat.ts';
-import { bonusNeige, maree } from '../core/regles.ts';
+import { bonusNeige, maree, neigeMax } from '../core/regles.ts';
 import { aplat, boite, cylindre, degrade, ENCRE, forme, ligne, lueur, ovale, rond, trait, type Ctx } from './dessin.ts';
 
 /** Ce qui change d'une région à l'autre : l'extérieur, le sous-sol, la lumière et les objets des ateliers. */
@@ -202,7 +202,7 @@ function fondLune(c: Ctx, l: number, sol: number): void {
 
 /** La boule de neige grossit à côté de la route. */
 function animerNeige(c: Ctx, etat: Etat, _l: number, sol: number): void {
-  const part = bonusNeige(etat) / REGLES_REGIONS.montagne.max;
+  const part = bonusNeige(etat) / neigeMax(etat);
   if (part === 0) return;
   const r = 4 + 13 * Math.sqrt(part);
   const x = 130;

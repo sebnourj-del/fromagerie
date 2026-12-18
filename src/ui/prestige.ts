@@ -1,9 +1,12 @@
 import { AMELIORATIONS, EFFETS_ETOILES, type ConfigAmelioration, type IdAmelioration } from '../config/prestige.ts';
+import { affinageVisible } from '../core/affinage.ts';
+import { facteurEtoiles } from '../core/cave.ts';
 import type { Etat } from '../core/etat.ts';
 import type { IdRegion } from '../config/regions.ts';
 import { acheterAmelioration, bonusParEtoile, caisseDeDepart, configRegion, coutAmelioration, etoilesDisponibles } from '../core/etoiles.ts';
 import { Decimal, formater, formaterPrix } from '../core/nombres.ts';
 import { etoilesPossibles, gainsPourEtoiles, vendreFromagerie } from '../core/prestige.ts';
+import { IMAGES_VOLETS, VoletAffinage } from './affinage.ts';
 import {
   activer, bouton, CAISSE, creer, creerBarre, creerFenetre, ecrire, ETIQUETTE, ETOILE, icone, LUNE, RUBAN, SOURIS,
 } from './dom.ts';
@@ -56,18 +59,44 @@ export class EcranPrestige {
   private readonly barre = creerBarre();
   private readonly vendre = bouton('simple principal', () => this.demander(), 'Vendre');
   private readonly reserve = creer('p', 'aide');
+  /** Vente d'une région, puis affinage de toutes : le second volet n'apparaît qu'en fin de partie. */
+  private readonly volets = creer('div', 'volets');
+  private readonly vente = creer('div');
+  private readonly affinage: VoletAffinage;
+  private readonly choix: { bouton: HTMLButtonElement; contenu: HTMLElement; alerte: (etat: Etat) => boolean }[] = [];
   private readonly articles: ((etat: Etat) => void)[] = [];
 
   constructor(liens: Liens) {
     this.liens = liens;
     this.page.setAttribute('aria-label', 'Prestige');
-    this.page.append(
+    this.affinage = new VoletAffinage(liens);
+    this.ajouterVolet('Vente', IMAGES_VOLETS.vente, this.vente, (etat) => this.alerteVente(etat));
+    this.ajouterVolet('Affinage', IMAGES_VOLETS.affinage, this.affinage.element, (etat) => this.affinage.alerte(etat));
+    this.page.append(this.volets, this.vente, this.affinage.element);
+    this.ouvrirVolet(this.vente);
+    this.vente.append(
       creer('article', 'etape', creer('span', 'visage', icone(ETOILE)), creer('div', 'infos', this.total, this.bonusActuel)),
       creer('article', 'etape', creer('div', 'infos', this.offre, this.barre.element, this.suite), this.vendre),
       this.reserve,
       ...AMELIORATIONS.map((a) => this.creerArticle(a)),
     );
     this.fenetre.append(this.contenu);
+  }
+
+  private ajouterVolet(titre: string, image: string, contenu: HTMLElement, alerte: (etat: Etat) => boolean): void {
+    const b = bouton('', () => {
+      this.ouvrirVolet(contenu);
+      this.actualiser(this.liens.lireEtat());
+    }, icone(image), titre);
+    this.volets.append(b);
+    this.choix.push({ bouton: b, contenu, alerte });
+  }
+
+  private ouvrirVolet(contenu: HTMLElement): void {
+    for (const volet of this.choix) {
+      volet.contenu.hidden = volet.contenu !== contenu;
+      volet.bouton.setAttribute('aria-pressed', String(volet.contenu === contenu));
+    }
   }
 
   private creerArticle({ id, nom, max }: ConfigAmelioration): HTMLElement {
@@ -131,6 +160,10 @@ export class EcranPrestige {
 
   /** Vrai quand vendre doublerait les étoiles, ou qu'une amélioration est abordable. */
   alerte(etat: Etat): boolean {
+    return this.alerteVente(etat) || (affinageVisible(etat) && this.affinage.alerte(etat));
+  }
+
+  private alerteVente(etat: Etat): boolean {
     const possibles = etoilesPossibles(etat);
     const reserve = etoilesDisponibles(etat);
     return (possibles.gt(0) && possibles.gte(etat.etoiles))
@@ -139,17 +172,27 @@ export class EcranPrestige {
 
   actualiser(etat: Etat): void {
     if (this.page.hidden) return;
+    const visible = affinageVisible(etat);
+    if (this.volets.hidden === visible) this.volets.hidden = !visible;
+    if (!visible) this.ouvrirVolet(this.vente);
+    for (const { bouton: b, alerte } of this.choix) b.classList.toggle('alerte', visible && alerte(etat));
+    if (this.vente.hidden) this.affinage.actualiser(etat);
+    else this.actualiserVente(etat);
+  }
+
+  private actualiserVente(etat: Etat): void {
     const { region } = etat;
     const { k, nom } = configRegion(region);
+    const auSeuil = new Decimal(Math.floor(k * facteurEtoiles(etat) + 1e-9));
     const possibles = etoilesPossibles(etat);
     const pret = possibles.gt(0);
-    const but = gainsPourEtoiles(pret ? possibles.add(1) : new Decimal(k), region);
-    const depart = pret ? gainsPourEtoiles(possibles, region) : new Decimal(0);
+    const but = gainsPourEtoiles(pret ? possibles.add(1) : auSeuil, etat);
+    const depart = pret ? gainsPourEtoiles(possibles, etat) : new Decimal(0);
     ecrire(this.total, `${nom} : ${pluriel(etat.etoiles)}`);
     ecrire(this.bonusActuel, `Revenus d’ici ${bonus(etat.etoiles, region)}. Une étoile dépensée garde son bonus.`);
     ecrire(this.offre, pret ? `Vends maintenant : +${pluriel(possibles)}` : 'Vends ta fromagerie contre des étoiles');
     this.barre.remplir(etat.gainsPartie.sub(depart).div(but.sub(depart)).toNumber());
-    ecrire(this.suite, `${pret ? 'Étoile suivante' : pluriel(new Decimal(k))} à ${formaterPrix(but)} gagnés (${formater(etat.gainsPartie)})`);
+    ecrire(this.suite, `${pret ? 'Étoile suivante' : pluriel(auSeuil)} à ${formaterPrix(but)} gagnés (${formater(etat.gainsPartie)})`);
     activer(this.vendre, pret);
     ecrire(this.reserve, `À dépenser : ${pluriel(etoilesDisponibles(etat))}`);
     for (const maj of this.articles) maj(etat);

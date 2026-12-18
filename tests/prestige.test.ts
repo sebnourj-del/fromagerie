@@ -13,7 +13,7 @@ import { tick } from '../src/core/tick.ts';
 import { etatAutomatique } from './aides.ts';
 
 const { k, seuil } = REGIONS[0]!;
-const etoilesAuVallon = (gainsPartie: Decimal) => etoilesPossibles({ gainsPartie, region: 'vallon' });
+const etoilesAuVallon = (gainsPartie: Decimal) => etoilesPossibles({ gainsPartie, region: 'vallon', cave: nouvelEtat().cave });
 
 describe('étoiles', () => {
   it('suit floor(k × sqrt(gains / seuil)), rien sous le seuil', () => {
@@ -24,7 +24,7 @@ describe('étoiles', () => {
 
   it('la formule inverse tombe juste', () => {
     for (let n = k; n < 300; n++) {
-      const gains = gainsPourEtoiles(new Decimal(n), 'vallon');
+      const gains = gainsPourEtoiles(new Decimal(n), nouvelEtat());
       expect(etoilesAuVallon(gains).toNumber()).toBe(n);
       if (n > k) expect(etoilesAuVallon(gains.mul(0.9999)).toNumber()).toBe(n - 1);
     }

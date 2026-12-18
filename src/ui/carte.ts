@@ -2,7 +2,7 @@ import { REGIONS, type ConfigRegion, type IdRegion } from '../config/regions.ts'
 import type { Etat } from '../core/etat.ts';
 import { etoilesTotales } from '../core/etoiles.ts';
 import { Decimal, formater } from '../core/nombres.ts';
-import { attenteDe, regionOuverte, voyager } from '../core/regions.ts';
+import { attenteDe, etoilesRequises, regionOuverte, voyager } from '../core/regions.ts';
 import { bouton, creer, ecrire, icone } from './dom.ts';
 import { TEXTES_REGLES } from './regle.ts';
 import { ressentir } from './sensations.ts';
@@ -87,17 +87,17 @@ export class EcranCarte {
     return { config, racine, principal, detail };
   }
 
-  private visiter({ id, nom, etoilesRequises }: ConfigRegion): void {
+  private visiter({ id, nom }: ConfigRegion): void {
     const etat = this.liens.lireEtat();
     if (!regionOuverte(etat, id)) {
-      this.liens.annoncer(`${nom} s’ouvre à ${formater(new Decimal(etoilesRequises))} étoiles gagnées en tout.`);
+      this.liens.annoncer(`${nom} s’ouvre à ${formater(new Decimal(etoilesRequises(etat, id)))} étoiles gagnées en tout.`);
       return;
     }
     const nouvelle = id !== etat.region && !etat.ailleurs[id];
     const gains = voyager(etat, id, Date.now());
     ressentir('voyage');
     this.liens.apresVoyage();
-    if (nouvelle) this.liens.annoncer(`${nom} : ${id === 'vallon' ? 'une nouvelle fromagerie à bâtir.' : TEXTES_REGLES[id].explication}`);
+    if (nouvelle) this.liens.annoncer(`${nom} : ${id === 'vallon' ? 'une nouvelle fromagerie à bâtir.' : TEXTES_REGLES[id].explication(etat)}`);
     else if (gains?.gt(0)) this.liens.annoncer(`${nom} : +${formater(gains)} pièces en ton absence`);
   }
 
@@ -132,7 +132,7 @@ export class EcranCarte {
     if (ici) ecrire(principal, 'Tu es ici');
     else if (attente) ecrire(principal, `+${formater(attente.gains)}${attente.pleine ? ' · plein !' : ''}`);
     else if (ouverte) ecrire(principal, 'À découvrir !');
-    else ecrire(principal, `${formater(etoilesTotales(etat))} / ${formater(new Decimal(config.etoilesRequises))} étoiles`);
+    else ecrire(principal, `${formater(etoilesTotales(etat))} / ${formater(new Decimal(etoilesRequises(etat, config.id)))} étoiles`);
     ecrire(detail, attente ? `${formater(attente.revenu)}/s · ${revenus.toLowerCase()}` : revenus + regle);
   }
 }

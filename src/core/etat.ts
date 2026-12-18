@@ -1,11 +1,12 @@
 import { ATELIERS } from '../config/ateliers.ts';
+import { CAVE, type IdCave } from '../config/affinage.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import { AMELIORATIONS, type IdAmelioration } from '../config/prestige.ts';
 import type { IdRegion } from '../config/regions.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 7;
+export const VERSION = 8;
 
 /** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
 export interface Recrue {
@@ -97,6 +98,11 @@ export interface Etat extends Partie {
   /** Volcan : secondes restantes de l'éruption, et avant la prochaine. */
   eruption: number;
   rechargeEruption: number;
+  /** Second prestige : meules gagnées depuis toujours, déjà dépensées, et niveaux de la cave. */
+  affinages: number;
+  meules: Decimal;
+  meulesDepensees: Decimal;
+  cave: Record<IdCave, number>;
 }
 
 /** Une étape : le monte-charge, la camionnette, ou l'index d'un atelier. */
@@ -133,6 +139,12 @@ export const nouveauPrestige = () => ({
 /** Compteurs des règles de région. */
 export const nouvellesRegles = () => ({ neige: 0, eruption: 0, rechargeEruption: 0 });
 
+/** Le second prestige, jamais remis à zéro. */
+export const nouvelAffinage = () => ({
+  affinages: 0, meules: new Decimal(0), meulesDepensees: new Decimal(0),
+  cave: Object.fromEntries(CAVE.map((c) => [c.id, 0])) as Record<IdCave, number>,
+});
+
 /** Une fromagerie toute neuve. */
 export const nouvellePartie = (): Partie => ({
   pieces: new Decimal(REGLES.piecesDepart),
@@ -157,5 +169,6 @@ export function nouvelEtat(maintenant = 0): Etat {
     ...nouveauxBonus(),
     ...nouveauPrestige(),
     ...nouvellesRegles(),
+    ...nouvelAffinage(),
   };
 }

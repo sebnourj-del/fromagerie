@@ -6,6 +6,7 @@ import { effets, estAutomatique } from '../core/managers.ts';
 import type { Decimal } from '../core/nombres.ts';
 import { ambiance, CENTRE_CUVE, CENTRE_PUITS, decorEtage, decorSurface, HAUTEUR_ETAGE, HAUTEUR_SURFACE, PUITS, SOL_ETAGE, SOL_SURFACE } from './decors.ts';
 import { boite, degrade, ENCRE, forme, ligne, meule, ombre, ovale, pile, reflet, rond, texteCerne, type Ctx } from './dessin.ts';
+import type { Mouvement } from './mouvement.ts';
 import { PAYSAGES } from './paysages.ts';
 import { souris } from './souris.ts';
 
@@ -35,15 +36,6 @@ function invite(c: Ctx, etape: Etape, aFaire: boolean, x: number, y: number, tem
 const capaciteTransport = (etat: Etat) => capacite(TRANSPORT, etat.transport.niveau, effets(etat, 'transport').force);
 const capaciteVente = (etat: Etat) => capacite(VENTE, etat.vente.niveau, effets(etat, 'vente').force);
 
-/** Position du monte-charge en étages (0 = quai). */
-function positionMonteCharge(etat: Etat): number {
-  const { phase, etage, reste, duree } = etat.transport;
-  const avance = duree > 0 ? 1 - reste / duree : 1;
-  if (phase === 'repos') return 0;
-  if (phase === 'chargement') return etage;
-  return phase === 'aller' ? etage - 1 + avance : etage * (1 - avance);
-}
-
 /** Hauteur du plancher de la cabine, mesurée depuis le haut de la surface. */
 function hauteurCabine(etages: number): number {
   const premier = HAUTEUR_SURFACE + SOL_ETAGE;
@@ -52,8 +44,8 @@ function hauteurCabine(etages: number): number {
 }
 
 /** Dessine la partie du monte-charge visible dans une rangée qui commence à `hautRangee`. */
-function monteCharge(c: Ctx, etat: Etat, hautRangee: number, debutCable: number): void {
-  const y = hauteurCabine(positionMonteCharge(etat)) - hautRangee;
+function monteCharge(c: Ctx, etat: Etat, { cabine }: Mouvement, hautRangee: number, debutCable: number): void {
+  const y = hauteurCabine(cabine) - hautRangee;
   if (y > debutCable) {
     c.fillStyle = ENCRE;
     c.fillRect(CENTRE_PUITS - 2, debutCable, 4, Math.max(0, y - 46 - debutCable));
@@ -104,12 +96,10 @@ function camionnette(c: Ctx, x: number, sol: number, sens: number, temps: number
   c.restore();
 }
 
-function dessinerVente(c: Ctx, etat: Etat, l: number, temps: number): void {
-  const { phase, reste, duree, charge } = etat.vente;
-  const avance = duree > 0 ? 1 - reste / duree : 1;
+function dessinerVente(c: Ctx, etat: Etat, trajet: number, l: number, temps: number): void {
+  const { phase, charge } = etat.vente;
   const depart = PUITS + 124;
   const arrivee = Math.max(depart + 10, l - 112);
-  const trajet = phase === 'aller' ? avance : phase === 'retour' ? 1 - avance : 0;
   const roule = phase === 'aller' || phase === 'retour';
   const sens = phase === 'retour' ? -1 : 1;
   // Sur la Lune, la camionnette avance par petits bonds.
@@ -198,45 +188,45 @@ export class Scene {
     for (const toile of [this.canvas, this.decor]) toile.width = toile.height = 0;
   }
 
-  dessiner(etat: Etat, largeur: number, temps: number, envols: Envol[]): void {
+  /** `econome` : sur un téléphone à la peine, une rangée sans la cabine n'est dessinée qu'une image sur deux. */
+  dessiner(etat: Etat, mouvement: Mouvement, largeur: number, temps: number, envols: Envol[], econome: boolean): void {
     if (largeur <= 0) return;
     this.preparer(largeur);
-    // Sans la cabine, une image sur deux suffit : 30 par seconde pour une souris qui remue sa cuve.
-    if (this.images++ % 2 === 1 && !this.cabineIci(etat)) return;
+    if (this.images++ % 2 === 1 && econome && !this.cabineIci(mouvement)) return;
     const c = this.canvas.getContext('2d')!;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(this.decor, 0, 0);
     c.setTransform(this.echelle, 0, 0, this.echelle, 0, 0);
-    if (this.index < 0) this.dessinerSurface(c, etat, temps, envols);
-    else this.dessinerEtage(c, etat, temps);
+    if (this.index < 0) this.dessinerSurface(c, etat, mouvement, temps, envols);
+    else this.dessinerEtage(c, etat, mouvement, temps);
   }
 
   /** Vrai si le monte-charge traverse cette rangée, ou la surface où roule la camionnette. */
-  private cabineIci(etat: Etat): boolean {
+  private cabineIci({ cabine }: Mouvement): boolean {
     if (this.index < 0) return true;
-    const y = hauteurCabine(positionMonteCharge(etat));
+    const y = hauteurCabine(cabine);
     return y > this.haut - 10 && y < this.bas + 60;
   }
 
-  private dessinerSurface(c: Ctx, etat: Etat, temps: number, envols: Envol[]): void {
+  private dessinerSurface(c: Ctx, etat: Etat, mouvement: Mouvement, temps: number, envols: Envol[]): void {
     PAYSAGES[this.region].anime?.(c, etat, this.largeur, SOL_SURFACE, temps);
-    monteCharge(c, etat, 0, 58);
+    monteCharge(c, etat, mouvement, 0, 58);
     pile(c, PUITS + 48, SOL_SURFACE, meulesVisibles(etat.quai, capaciteVente(etat)), ambiance(1));
-    dessinerVente(c, etat, this.largeur, temps);
+    dessinerVente(c, etat, mouvement.camionnette, this.largeur, temps);
     invite(c, etat.transport, etat.ateliers.some((a) => a.stock.gt(0)), CENTRE_PUITS, SOL_SURFACE - 62, temps);
     invite(c, etat.vente, etat.quai.gt(0), PUITS + 124, SOL_SURFACE - 54, temps);
     dessinerEnvols(c, envols, this.largeur);
   }
 
-  private dessinerEtage(c: Ctx, etat: Etat, temps: number): void {
+  private dessinerEtage(c: Ctx, etat: Etat, mouvement: Mouvement, temps: number): void {
     const atelier = etat.ateliers[this.index];
     if (!atelier) return;
     const a = ambiance(this.index);
     const active = estAutomatique(atelier) || atelier.enMarche;
     pile(c, PUITS + 48, SOL_ETAGE, meulesVisibles(atelier.stock, capaciteTransport(etat)), a);
-    cuveAnimee(c, CENTRE_CUVE, SOL_ETAGE, atelier.progression, temps + this.index, active);
+    cuveAnimee(c, CENTRE_CUVE, SOL_ETAGE, mouvement.fournees[this.index] ?? 0, temps + this.index, active);
     souris(c, CENTRE_CUVE - 50, SOL_ETAGE + 1, a.tablier, temps + this.index, active, this.echelle);
     invite(c, atelier, true, CENTRE_CUVE, SOL_ETAGE - 60, temps);
-    monteCharge(c, etat, HAUTEUR_SURFACE + this.index * HAUTEUR_ETAGE, 0);
+    monteCharge(c, etat, mouvement, HAUTEUR_SURFACE + this.index * HAUTEUR_ETAGE, 0);
   }
 }

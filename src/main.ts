@@ -109,7 +109,7 @@ function boucle(instant: number): void {
   }
   if (avance) app.rafraichir();
   if (instant - derniereImage >= ECART_MIN_IMAGES_MS) {
-    app.dessiner(Math.min((instant - derniereImage) / 1000, 0.1));
+    app.dessiner(Math.min((instant - derniereImage) / 1000, 0.1), retard / PAS);
     derniereImage = instant;
   }
   requestAnimationFrame(boucle);

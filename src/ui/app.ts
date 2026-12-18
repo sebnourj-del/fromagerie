@@ -23,6 +23,7 @@ import { EcranObjectifs } from './objectifs.ts';
 import { textePalier } from './portraits.ts';
 import { EcranPrestige } from './prestige.ts';
 import { PUITS } from './decors.ts';
+import { Glissement } from './mouvement.ts';
 import { Scene, type Envol } from './scenes.ts';
 import { feter } from './fete.ts';
 import { creerRegle } from './regle.ts';
@@ -36,6 +37,8 @@ const DUREE_ENVOL = 1.6;
 const PAS_ALERTES = 5;
 /** Un étage est préparé un peu avant d'entrer dans l'écran. */
 const MARGE_ETAGES = '140px 0px';
+/** Au-dessus de cette durée moyenne par image, le téléphone peine : on dessine moins souvent ce qui bouge peu. */
+const IMAGE_LENTE_S = 0.021;
 
 interface Liens {
   lireEtat: () => Etat;
@@ -70,6 +73,8 @@ export class App {
   private readonly liens: Liens;
   private mode: ModeAchat = 1;
   private temps = 0;
+  private dureeImage = 0;
+  private glissement: Glissement;
   private envols: Envol[] = [];
   private readonly pieces = creer('div', 'pieces cerne');
   private readonly revenu = creer('div', 'revenu');
@@ -104,6 +109,7 @@ export class App {
 
   constructor(racine: HTMLElement, liens: Liens) {
     this.liens = liens;
+    this.glissement = new Glissement(liens.lireEtat());
     this.observateur = new IntersectionObserver((entrees) => {
       for (const entree of entrees) {
         const rangee = this.rangees.find((r) => r.racine === entree.target);
@@ -203,6 +209,7 @@ export class App {
     this.rangees = [];
     this.prochain = null;
     this.nombreAteliers = etat.ateliers.length;
+    this.glissement = new Glissement(etat);
     this.boutonCarte.replaceChildren(icone(EMBLEMES[etat.region]));
     const elements = [this.creerSurface()];
     etat.ateliers.forEach((_, i) => elements.push(this.creerAtelier(i)));
@@ -425,7 +432,9 @@ export class App {
     this.tutoriel.actualiser(etat, () => this.rangees.map((r) => r.racine));
   }
 
+  /** Appelé après chaque calcul du jeu. */
   recevoir(evenements: Evenement[]): void {
+    this.glissement.noter(this.liens.lireEtat());
     if (evenements.length === 0) return;
     const ventes = evenements.filter((e) => e.type === 'vente');
     const etiquettes = evenements.filter((e) => e.type === 'etiquette').map((e) => e.atelier);
@@ -448,18 +457,21 @@ export class App {
     this.apresAction();
   }
 
-  /** Redessine seulement les rangées visibles à l'écran. */
-  dessiner(dt: number): void {
+  /** Redessine seulement les rangées visibles à l'écran. `part` : avancement vers le prochain calcul du jeu, de 0 à 1. */
+  dessiner(dt: number, part: number): void {
     this.temps += dt;
+    this.dureeImage += (dt - this.dureeImage) * 0.05;
     for (const envol of this.envols) envol.age += dt;
     this.envols = this.envols.filter((e) => e.age < DUREE_ENVOL);
     const etat = this.liens.lireEtat();
     const largeur = this.chaine.clientWidth;
     if (largeur === 0) return;
+    const mouvement = this.glissement.a(part);
+    const econome = this.dureeImage > IMAGE_LENTE_S;
     const haut = this.chaine.scrollTop;
     const bas = haut + this.chaine.clientHeight;
     for (const { scene, visible } of this.rangees) {
-      if (visible && scene.bas > haut && scene.haut < bas) scene.dessiner(etat, largeur, this.temps, this.envols);
+      if (visible && scene.bas > haut && scene.haut < bas) scene.dessiner(etat, mouvement, largeur, this.temps, this.envols, econome);
       else if (visible) scene.preparer(largeur);
     }
   }

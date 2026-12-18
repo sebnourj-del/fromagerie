@@ -15,6 +15,7 @@
     "simulate": "node scripts/simulate.ts"
   },
   "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
     "break_infinity.js": "^2.2.0"
   },
   "devDependencies": {

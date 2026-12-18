@@ -28,15 +28,15 @@ export function activer(element: HTMLButtonElement, actif: boolean): void {
 /** Icône SVG écrite dans le code (jamais de texte venant du joueur ici). */
 export function icone(contenu: string): SVGElement {
   const modele = document.createElement('template');
-  modele.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true" stroke="#2c2150" stroke-width="2.5" stroke-linejoin="round">${contenu}</svg>`;
+  modele.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true" stroke="#4b2613" stroke-width="2" stroke-linejoin="round">${contenu}</svg>`;
   return modele.content.firstElementChild as SVGElement;
 }
 
-export const PIECE = '<circle cx="16" cy="16" r="13" fill="#ffc933"/><path d="M8 19 22 10l2 4v6H8z" fill="#fff3b8"/><circle cx="19" cy="17" r="1" fill="#2c2150"/>';
-export const ENGRENAGE = '<path d="m13 3-1 4-3 1.500-4-1-3 5 3 3v2l-3 3 3 5 4-1 3 1.500 1 3h6l1-3 3-1.500 4 1 3-5-3-3v-2l3-3-3-5-4 1-3-1.500-1-4z" transform="translate(.6 1) scale(.95)" fill="#fff"/><circle cx="16" cy="16" r="4" fill="#2d8fe6"/>';
+export const PIECE = '<circle cx="16" cy="16" r="14" fill="#e8930f"/><circle cx="16" cy="15" r="11.500" fill="#ffd54a" stroke="none"/><path d="M8 19 22 10l2 4v6H8z" fill="#fff6cf" stroke-width="1.700"/><circle cx="13" cy="17.500" r="1.200" fill="#e8930f" stroke="none"/><circle cx="19" cy="15.500" r="1.500" fill="#e8930f" stroke="none"/>';
+export const ENGRENAGE = '<path d="m13 3-1 4-3 1.500-4-1-3 5 3 3v2l-3 3 3 5 4-1 3 1.500 1 3h6l1-3 3-1.500 4 1 3-5-3-3v-2l3-3-3-5-4 1-3-1.500-1-4z" transform="translate(.6 1) scale(.95)" fill="#c98a52"/><circle cx="16" cy="16" r="4" fill="#fff8ea"/>';
 export const PLUS = '<path d="M12 5h8v7h7v8h-7v7h-8v-7H5v-8h7z" fill="#fff"/>';
 export const CUVE = '<path d="M4 10h24q0 17-8 17h-8q-8 0-8-17z" fill="#f08a4b"/><ellipse cx="16" cy="10" rx="12" ry="3.500" fill="#fffdf2"/>';
-export const SOURIS = '<circle cx="7" cy="11" r="5" fill="#ffb3c4"/><circle cx="25" cy="11" r="5" fill="#ffb3c4"/><ellipse cx="16" cy="19" rx="11" ry="9" fill="#cdc9df"/><circle cx="12" cy="18" r=".8" fill="#2c2150"/><circle cx="20" cy="18" r=".8" fill="#2c2150"/><circle cx="16" cy="23" r="1.500" fill="#ff7d98"/>';
+export const SOURIS = '<circle cx="7" cy="10" r="5.500" fill="#ffa9a0"/><circle cx="25" cy="10" r="5.500" fill="#ffa9a0"/><ellipse cx="16" cy="19" rx="12" ry="10" fill="#f0d3b0"/><ellipse cx="16" cy="23.500" rx="6" ry="4.500" fill="#fff6e8" stroke="none"/><ellipse cx="11" cy="18" rx="1.700" ry="2.400" fill="#4b2613" stroke="none"/><ellipse cx="21" cy="18" rx="1.700" ry="2.400" fill="#4b2613" stroke="none"/><ellipse cx="16" cy="21.500" rx="2" ry="1.500" fill="#ff7d7d" stroke-width="1.200"/>';
 
 export const LINGOT = '<path d="m8 9h16l5 14H3z" fill="#ffb52e"/><path d="m8 9h16l2 5H6z" fill="#ffe58a"/>';
 export const ECLAIR = '<path d="M19 2 6 18h8l-2 12 14-17h-9z" fill="#ffe14d"/>';

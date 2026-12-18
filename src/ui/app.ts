@@ -16,7 +16,8 @@ import { EcranManagers, nomEtape } from './managers.ts';
 import { EcranObjectifs } from './objectifs.ts';
 import { textePalier } from './portraits.ts';
 import { EcranPrestige } from './prestige.ts';
-import { PUITS, Scene, type Envol } from './scenes.ts';
+import { PUITS } from './decors.ts';
+import { Scene, type Envol } from './scenes.ts';
 
 const MODES: readonly ModeAchat[] = [1, 10, 100, 'max'];
 const ETAPES: readonly [NomEtape, string][] = [['ateliers', 'Ateliers'], ['transport', 'Transport'], ['vente', 'Vente']];

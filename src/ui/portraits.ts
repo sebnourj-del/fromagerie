@@ -13,12 +13,16 @@ const ACCESSOIRES: Record<Rarete, (couleur: string) => string> = {
 };
 
 export function portrait({ rarete, couleur }: ConfigManager): SVGElement {
-  return icone(`<g stroke-width="2">
-    <circle cx="6.500" cy="12" r="5" fill="#ffb3c4"/><circle cx="25.500" cy="12" r="5" fill="#ffb3c4"/>
-    <path d="M6 32q2-6 10-6t10 6z" fill="${couleur}"/>
-    <ellipse cx="16" cy="19" rx="11" ry="9" fill="#cdc9df"/>
-    <circle cx="11.500" cy="18" r="1.300" fill="#2c2150"/><circle cx="20.500" cy="18" r="1.300" fill="#2c2150"/>
-    <ellipse cx="16" cy="22.500" rx="2.500" ry="1.800" fill="#ff7d98" stroke-width="1.500"/>
+  return icone(`<g stroke-width="1.600">
+    <circle cx="6" cy="12" r="5.500" fill="#e0b88f"/><circle cx="26" cy="12" r="5.500" fill="#e0b88f"/>
+    <ellipse cx="6" cy="12.5" rx="3" ry="3" fill="#ffa9a0" stroke="none"/><ellipse cx="26" cy="12.5" rx="3" ry="3" fill="#ffa9a0" stroke="none"/>
+    <path d="M5 33q2-7 11-7t11 7z" fill="${couleur}"/>
+    <ellipse cx="16" cy="19" rx="11.500" ry="9.500" fill="#f5dcbd"/>
+    <ellipse cx="16" cy="23.500" rx="6" ry="4" fill="#fff6e8" stroke="none"/>
+    <ellipse cx="8" cy="22" rx="2" ry="1.3" fill="#ff9c8f" stroke="none"/><ellipse cx="24" cy="22" rx="2" ry="1.3" fill="#ff9c8f" stroke="none"/>
+    <ellipse cx="11.5" cy="18" rx="1.8" ry="2.5" fill="#4b2613" stroke="none"/><ellipse cx="20.5" cy="18" rx="1.8" ry="2.5" fill="#4b2613" stroke="none"/>
+    <circle cx="12.100" cy="17" r=".7" fill="#fff" stroke="none"/><circle cx="21.100" cy="17" r=".7" fill="#fff" stroke="none"/>
+    <ellipse cx="16" cy="21.500" rx="2.200" ry="1.500" fill="#ff7d7d" stroke-width="1.200"/>
     ${ACCESSOIRES[rarete](couleur)}</g>`);
 }
 

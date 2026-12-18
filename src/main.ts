@@ -1,3 +1,4 @@
+import '@fontsource-variable/fredoka';
 import { HORS_LIGNE, REGLES } from './config/regles.ts';
 import { nouvelEtat, type Etat } from './core/etat.ts';
 import { payerAbsence, tempsEcoule } from './core/horsLigne.ts';

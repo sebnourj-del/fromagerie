@@ -1,7 +1,8 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
-import type { Atelier, Etape, Etat, Navette, Phase } from './etat.ts';
+import { etapeDe, toutesLesCibles, type Atelier, type Etape, type Etat, type Navette, type Phase } from './etat.ts';
 import { capacite, chargement, productionAtelier } from './formules.ts';
+import { avancerMinuteries, effets, estAutomatique } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
 /** Ce qui vient de se passer, pour que l'affichage puisse réagir. */
@@ -10,18 +11,20 @@ export interface Evenement {
   montant: Decimal;
 }
 
-const peutTravailler = (etape: Etape) => etape.automatique || etape.enMarche;
+const peutTravailler = (etape: Etape) => estAutomatique(etape) || etape.enMarche;
 
 function avancerAtelier(atelier: Atelier, index: number, dt: number): void {
   if (!peutTravailler(atelier)) return;
   const config = ATELIERS[index]!;
-  atelier.progression += dt / config.dureeCycle;
+  const bonus = effets(atelier);
+  const automatique = estAutomatique(atelier);
+  atelier.progression += (dt * bonus.cadence) / config.dureeCycle;
   const fournees = Math.floor(atelier.progression + 1e-9);
   if (fournees === 0) return;
-  const faites = atelier.automatique ? fournees : 1;
-  const parFournee = productionAtelier(config, atelier.niveau).mul(config.dureeCycle);
+  const faites = automatique ? fournees : 1;
+  const parFournee = productionAtelier(config, atelier.niveau, bonus.production).mul(config.dureeCycle);
   atelier.stock = atelier.stock.add(parFournee.mul(faites));
-  atelier.progression = atelier.automatique ? Math.max(0, atelier.progression - faites) : 0;
+  atelier.progression = automatique ? Math.max(0, atelier.progression - faites) : 0;
   atelier.enMarche = false;
 }
 
@@ -52,7 +55,8 @@ function terminerCycle(navette: Navette): void {
 /** Le monte-charge descend étage par étage, ramasse ce qu'il peut, puis remonte tout au quai. */
 function avancerTransport(etat: Etat, dt: number): void {
   const { transport } = etat;
-  const parEtage = TRANSPORT.distance / TRANSPORT.vitesse;
+  const bonus = effets(transport);
+  const parEtage = TRANSPORT.distance / (TRANSPORT.vitesse * bonus.vitesse);
   const demarrer = () => {
     if (!etat.ateliers.some((a) => a.stock.gt(0))) return false;
     transport.etage = 1;
@@ -61,11 +65,11 @@ function avancerTransport(etat: Etat, dt: number): void {
   };
   const charger = () => {
     const atelier = etat.ateliers[transport.etage - 1]!;
-    const place = Decimal.max(0, capacite(TRANSPORT, transport.niveau).sub(transport.charge));
+    const place = Decimal.max(0, capacite(TRANSPORT, transport.niveau, bonus.force).sub(transport.charge));
     const pris = Decimal.min(atelier.stock, place);
     atelier.stock = atelier.stock.sub(pris);
     transport.charge = transport.charge.add(pris);
-    entrer(transport, 'chargement', pris.div(chargement(TRANSPORT, transport.niveau)).toNumber());
+    entrer(transport, 'chargement', pris.div(chargement(TRANSPORT, transport.niveau, bonus.force)).toNumber());
   };
   const deposer = () => {
     etat.quai = etat.quai.add(transport.charge);
@@ -79,18 +83,19 @@ function avancerTransport(etat: Etat, dt: number): void {
     transport.etage++;
     entrer(transport, 'aller', parEtage);
   };
-  avancerNavette(transport, dt, demarrer, finir);
+  avancerNavette(transport, dt * bonus.cadence, demarrer, finir);
 }
 
 /** La camionnette charge au quai, roule jusqu'au marché, vend, puis revient à vide. */
 function avancerVente(etat: Etat, dt: number, evenements: Evenement[]): void {
   const { vente } = etat;
-  const trajet = VENTE.distance / VENTE.vitesse;
+  const bonus = effets(vente);
+  const trajet = VENTE.distance / (VENTE.vitesse * bonus.vitesse);
   const demarrer = () => {
     if (etat.quai.lte(0)) return false;
-    vente.charge = Decimal.min(etat.quai, capacite(VENTE, vente.niveau));
+    vente.charge = Decimal.min(etat.quai, capacite(VENTE, vente.niveau, bonus.force));
     etat.quai = etat.quai.sub(vente.charge);
-    entrer(vente, 'chargement', vente.charge.div(chargement(VENTE, vente.niveau)).toNumber());
+    entrer(vente, 'chargement', vente.charge.div(chargement(VENTE, vente.niveau, bonus.force)).toNumber());
     return true;
   };
   const vendre = () => {
@@ -105,7 +110,7 @@ function avancerVente(etat: Etat, dt: number, evenements: Evenement[]): void {
     if (vente.phase === 'retour') return terminerCycle(vente);
     vendre();
   };
-  avancerNavette(vente, dt, demarrer, finir);
+  avancerNavette(vente, dt * bonus.cadence, demarrer, finir);
 }
 
 /** Fait avancer tout le jeu de `dt` secondes. */
@@ -114,6 +119,8 @@ export function tick(etat: Etat, dt: number): Evenement[] {
   etat.ateliers.forEach((atelier, i) => avancerAtelier(atelier, i, dt));
   avancerTransport(etat, dt);
   avancerVente(etat, dt, evenements);
+  for (const cible of toutesLesCibles(etat)) avancerMinuteries(etapeDe(etat, cible), dt);
+  etat.rechargeDoubler = Math.max(0, etat.rechargeDoubler - dt);
   etat.tempsJeu += dt;
   return evenements;
 }

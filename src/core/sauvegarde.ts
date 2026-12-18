@@ -1,11 +1,31 @@
 import { ATELIERS } from '../config/ateliers.ts';
-import { VERSION, type Etat, type Navette, type Phase } from './etat.ts';
+import type { Metier } from '../config/managers.ts';
+import { VERSION, type Etape, type Etat, type Navette, type Phase, type Recrue } from './etat.ts';
+import { configManager } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
 type Brut = Record<string, unknown>;
 
 /** Une fonction par ancienne version : MIGRATIONS[1] transforme une sauvegarde v1 en v2. */
-export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {};
+export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
+  1: versManagers,
+};
+
+/** v1 → v2 : tout tournait seul, donc chaque étape ouverte reçoit son manager commun. */
+function versManagers(brut: Brut): Brut {
+  const equiper = (v: unknown, id: string): Brut => ({
+    ...objet(v), recrues: [{ id, niveau: 1, effet: 0, recharge: 0 }], enPoste: id, recrutements: 1,
+  });
+  if (!Array.isArray(brut.ateliers)) throw new Error('Ateliers invalides');
+  return {
+    ...brut,
+    ateliers: brut.ateliers.map((a) => equiper(a, 'caillette')),
+    transport: equiper(brut.transport, 'poulie'),
+    vente: equiper(brut.vente, 'cageot'),
+    derniereVisite: 0,
+    rechargeDoubler: 0,
+  };
+}
 
 export function serialiser(etat: Etat): string {
   return JSON.stringify(etat);
@@ -26,19 +46,41 @@ function grandNombre(v: unknown): Decimal {
   return new Decimal(v);
 }
 
-function etape(brut: Brut) {
-  const niveau = nombre(brut.niveau, 1);
-  if (!Number.isInteger(niveau)) throw new Error('Niveau invalide');
-  return { niveau, automatique: brut.automatique === true, enMarche: brut.enMarche === true };
+function entier(v: unknown, min: number): number {
+  const n = nombre(v, min);
+  if (!Number.isInteger(n)) throw new Error('Entier attendu');
+  return n;
 }
 
-function navette(v: unknown): Navette {
+function recrues(v: unknown, metier: Metier): Recrue[] {
+  if (!Array.isArray(v)) throw new Error('Managers invalides');
+  const liste = v.map((r) => {
+    const brut = objet(r);
+    const { id } = brut;
+    if (typeof id !== 'string' || configManager(id).metier !== metier) throw new Error('Manager invalide');
+    return { id, niveau: entier(brut.niveau, 1), effet: nombre(brut.effet, 0), recharge: nombre(brut.recharge, 0) };
+  });
+  if (new Set(liste.map((r) => r.id)).size !== liste.length) throw new Error('Manager en double');
+  return liste;
+}
+
+function etape(brut: Brut, metier: Metier): Etape {
+  const equipe = recrues(brut.recrues, metier);
+  const enPoste = equipe.find((r) => r.id === brut.enPoste)?.id ?? null;
+  if (brut.enPoste !== enPoste) throw new Error('Manager en poste invalide');
+  return {
+    niveau: entier(brut.niveau, 1), enMarche: brut.enMarche === true,
+    recrues: equipe, enPoste, recrutements: entier(brut.recrutements, 0),
+  };
+}
+
+function navette(v: unknown, metier: Metier): Navette {
   const brut = objet(v);
   const phases: Phase[] = ['repos', 'aller', 'chargement', 'retour'];
   const phase = phases.find((p) => p === brut.phase);
   if (!phase) throw new Error('Phase invalide');
   return {
-    ...etape(brut), phase, reste: nombre(brut.reste, 0), duree: nombre(brut.duree, 0),
+    ...etape(brut, metier), phase, reste: nombre(brut.reste, 0), duree: nombre(brut.duree, 0),
     charge: grandNombre(brut.charge),
   };
 }
@@ -47,7 +89,7 @@ function ateliers(v: unknown): Etat['ateliers'] {
   if (!Array.isArray(v) || v.length < 1 || v.length > ATELIERS.length) throw new Error('Ateliers invalides');
   return v.map((a) => {
     const brut = objet(a);
-    return { ...etape(brut), stock: grandNombre(brut.stock), progression: nombre(brut.progression, 0) };
+    return { ...etape(brut, 'ateliers'), stock: grandNombre(brut.stock), progression: nombre(brut.progression, 0) };
   });
 }
 
@@ -67,16 +109,18 @@ function migrer(brut: Brut): Brut {
 export function deserialiser(texte: string): Etat {
   const brut = migrer(objet(JSON.parse(texte)));
   const ouverts = ateliers(brut.ateliers);
-  const etage = nombre(objet(brut.transport).etage, 1);
-  if (!Number.isInteger(etage) || etage > ouverts.length) throw new Error('Étage invalide');
+  const etage = entier(objet(brut.transport).etage, 1);
+  if (etage > ouverts.length) throw new Error('Étage invalide');
   return {
     version: VERSION,
     pieces: grandNombre(brut.pieces),
     gainsPartie: grandNombre(brut.gainsPartie),
     ateliers: ouverts,
-    transport: { ...navette(brut.transport), etage },
+    transport: { ...navette(brut.transport, 'transport'), etage },
     quai: grandNombre(brut.quai),
-    vente: navette(brut.vente),
+    vente: navette(brut.vente, 'vente'),
     tempsJeu: nombre(brut.tempsJeu, 0),
+    derniereVisite: nombre(brut.derniereVisite, 0),
+    rechargeDoubler: nombre(brut.rechargeDoubler, 0),
   };
 }

@@ -10,12 +10,13 @@
   --rouge: #e2353f;
   --texte-doux: #6a5f8c;
   --puits: 76px;
-  --surface: 296px;
+  --surface: 314px;
   --etage: 176px;
   font-family: ui-rounded, "Arial Rounded MT Bold", Nunito, "Trebuchet MS", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body { background: #1d1538; color: var(--encre); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
@@ -46,6 +47,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .debit.goulot::after { content: "Goulot !"; position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); background: var(--rouge); color: #fff; border: 2px solid var(--encre); border-radius: 9px; padding: 0 7px; font-size: 12px; line-height: 17px; white-space: nowrap; }
 
 /* --- La chaîne qui défile --- */
+.production { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chaine { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .chaine::-webkit-scrollbar { display: none; }
 .rangee { position: relative; height: var(--etage); overflow: hidden; }
@@ -54,13 +56,16 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .bande { position: absolute; left: var(--puits); right: 0; bottom: 0; height: 64px; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
 .bande .infos { flex: 1; min-width: 0; }
 .nom { font-size: 15px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px; }
-.detail { color: #ffe9b8; font-size: 13px; font-weight: 800; padding-left: 2px; }
+.detail { color: #ffe9b8; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.pancarte { position: absolute; left: calc(var(--puits) + 8px); top: 15px; padding: 2px 9px 3px; border: 2.5px solid var(--encre); border-radius: 8px; background: linear-gradient(#ffe9b0, #f3c877); font-size: 13px; font-weight: 900; pointer-events: none; }
 
 .cartes { position: absolute; left: var(--puits); right: 6px; bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .carte { background: var(--creme); border: 3px solid var(--encre); border-radius: 14px; padding: 5px 6px 8px; text-align: center; min-width: 0; }
 .carte.goulot { background: #ffdcd6; border-color: var(--rouge); }
-.carte .titre { font-size: 14px; font-weight: 900; white-space: nowrap; }
-.carte .sous { font-size: 12px; font-weight: 800; color: var(--texte-doux); margin-bottom: 4px; }
+.carte .entete { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; text-align: left; }
+.carte .infos { min-width: 0; }
+.carte .titre { font-size: 12px; font-weight: 900; line-height: 1.1; }
+.carte .sous { font-size: 12.5px; font-weight: 800; color: var(--texte-doux); }
 
 /* --- Boutons d'achat --- */
 .achat { min-width: 112px; min-height: 48px; padding: 4px 8px; border: 3px solid var(--encre); border-radius: 13px; background: linear-gradient(var(--vert-haut), var(--vert-bas)); box-shadow: 0 4px 0 var(--encre), inset 0 4px 0 #ffffff60; font-weight: 900; line-height: 1.15; }
@@ -78,9 +83,51 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .fin { padding: 22px; text-align: center; color: #bdb0dd; font-weight: 800; font-size: 14px; }
 
 /* --- Choix de la quantité --- */
-.bas { display: flex; align-items: center; gap: 6px; padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(#6b4fb3, #4a3489); border-top: 3px solid var(--encre); z-index: 2; }
-.bas button { flex: 1; min-height: 46px; border: 3px solid var(--encre); border-radius: 13px; background: #c9bdea; font-weight: 900; font-size: 16px; box-shadow: 0 3px 0 var(--encre); }
-.bas button[aria-pressed="true"] { background: linear-gradient(#ffe36a, #ffb41f); box-shadow: 0 3px 0 var(--encre), inset 0 3px 0 #ffffff80; }
+.quantites { display: flex; gap: 6px; padding: 6px 8px 8px; background: #5a42a0; border-top: 3px solid var(--encre); }
+.quantites button { flex: 1; min-height: 44px; border: 3px solid var(--encre); border-radius: 13px; background: #c9bdea; font-weight: 900; font-size: 16px; box-shadow: 0 3px 0 var(--encre); }
+.quantites button[aria-pressed="true"] { background: linear-gradient(#ffe36a, #ffb41f); box-shadow: 0 3px 0 var(--encre), inset 0 3px 0 #ffffff80; }
+
+/* --- Onglets --- */
+.onglets { display: flex; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #35246a; border-top: 3px solid var(--encre); }
+.onglets button { position: relative; flex: 1; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 3px solid transparent; border-radius: 14px; background: none; color: #cfc2f2; font-weight: 900; font-size: 15px; }
+.onglets svg { width: 28px; height: 28px; }
+.onglets button[aria-pressed="true"] { background: #6b4fb3; border-color: var(--encre); color: #fff; }
+.onglets .alerte::after { content: "!"; position: absolute; top: -4px; right: 10px; width: 22px; line-height: 18px; border: 2px solid var(--encre); border-radius: 50%; background: var(--rouge); color: #fff; font-size: 14px; }
+
+/* --- Managers --- */
+[data-rarete] { --fond: #d5d0e6; --marque: #5f5680; }
+[data-rarete="rare"] { --fond: #9fd4ff; --marque: #1b66b8; }
+[data-rarete="épique"] { --fond: #d9b0ff; --marque: #7a2fc0; }
+[data-rarete="légendaire"] { --fond: #ffdf6b; --marque: #a35a00; }
+.visage { display: block; width: 46px; height: 46px; flex: none; border: 3px solid var(--encre); border-radius: 12px; background: var(--fond, #ffc933); overflow: hidden; }
+.visage svg { display: block; width: 100%; height: 100%; }
+.poste { flex: none; width: 54px; padding: 0; border: 0; background: none; position: relative; min-height: 54px; }
+.poste .visage { width: 48px; height: 48px; margin: 0 auto 6px; }
+.poste .legende { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 0 5px; border: 2px solid var(--encre); border-radius: 8px; background: var(--fromage); font-size: 11px; line-height: 14px; font-weight: 900; white-space: nowrap; }
+.poste[data-rarete="aucun"] .visage { --fond: #35a52c; padding: 7px; }
+.poste[data-capacite="active"] .legende { background: #8fe35a; }
+.poste[data-capacite="active"] .visage { box-shadow: 0 0 0 3px #8fe35a; }
+.poste[data-capacite="attente"] .legende { background: #d9d5e3; }
+.poste[data-capacite="attente"] .visage { filter: saturate(.45) brightness(.85); }
+.page { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 10px; background: #4a3489; }
+.page > .aide { color: #e4daff; text-align: center; margin: 0 8px 10px; }
+.aide { font-size: 13.5px; line-height: 1.35; }
+.etape, .candidat { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; padding: 8px; border: 3px solid var(--encre); border-radius: 15px; background: var(--creme); }
+.candidat { background: #fff; padding: 7px; }
+.etape .infos, .candidat .infos { flex: 1; min-width: 0; }
+.etape .titre, .candidat .titre { font-size: 15px; font-weight: 900; line-height: 1.15; }
+.etape .sous { font-size: 13px; font-weight: 800; color: var(--texte-doux); }
+.bonus { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+.recharge { font-size: 12px; font-weight: 700; color: var(--texte-doux); }
+.rarete { font-size: 12px; font-weight: 900; color: var(--marque); }
+.etape .simple, .candidat .simple { flex: none; }
+.candidat .achat { min-width: 96px; padding: 4px 5px; }
+.simple:disabled { opacity: .6; cursor: default; }
+
+/* --- Retour d'absence --- */
+.retour { text-align: center; }
+.retour .visage { width: 76px; height: 76px; margin: 10px auto 4px; border: 0; background: none; }
+.gains { font-size: 28px; font-weight: 900; margin-bottom: 6px; }
 
 /* --- Réglages --- */
 dialog { width: min(440px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; border: 4px solid var(--encre); border-radius: 22px; padding: 16px; background: var(--creme); color: var(--encre); }
@@ -94,20 +141,25 @@ dialog textarea { width: 100%; height: 84px; border: 3px solid var(--encre); bor
 .simple.danger { background: var(--rouge); color: #fff; }
 .simple.principal { background: var(--fromage); }
 
-.message { position: absolute; left: 50%; bottom: 92px; width: max-content; max-width: calc(100% - 32px); transform: translate(-50%, 12px); padding: 9px 16px; border: 3px solid var(--encre); border-radius: 14px; background: var(--creme); font-weight: 800; font-size: 14px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 5; }
-.message.visible { opacity: 1; transform: translate(-50%, 0); }
+.message { position: fixed; inset: auto auto 150px 50%; margin: 0; color: var(--encre); width: max-content; max-width: min(440px, calc(100vw - 32px)); transform: translateX(-50%); padding: 9px 16px; border: 3px solid var(--encre); border-radius: 14px; background: var(--creme); font-weight: 800; font-size: 14px; text-align: center; pointer-events: none; animation: apparait .2s; }
+@keyframes apparait { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .achete { animation: none; }
-  .message { transition: none; }
+  .achete, .message { animation: none; }
 }
 
 /* Très petits écrans : les cartes du haut gardent tout sur une ligne. */
 @media (max-width: 350px) {
   .cartes { right: 4px; gap: 4px; }
   .carte { padding: 5px 3px 8px; }
-  .carte .titre { font-size: 13px; }
-  .carte .sous { font-size: 10.5px; white-space: nowrap; }
+  .carte .titre { font-size: 10px; letter-spacing: -.3px; }
+  .candidat { flex-wrap: wrap; }
+  .candidat .infos { flex-basis: 150px; }
+  .candidat > button { flex: 1 0 100%; }
+  .carte .sous { font-size: 11px; }
+  .carte .poste { width: 46px; }
+  .bande { gap: 4px; padding: 0 4px; }
+  .bande .achat { min-width: 100px; padding: 4px 2px; }
   .carte .achat { padding: 4px 1px; }
   .carte .achat .ligne + .ligne { font-size: 11.5px; }
 }

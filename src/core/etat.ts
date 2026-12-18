@@ -2,15 +2,26 @@ import { ATELIERS } from '../config/ateliers.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 1;
+export const VERSION = 2;
+
+/** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
+export interface Recrue {
+  id: string;
+  niveau: number;
+  /** Secondes restantes de capacité active, puis avant de pouvoir la relancer. */
+  effet: number;
+  recharge: number;
+}
 
 /** Ce que toutes les étapes ont en commun. */
 export interface Etape {
   niveau: number;
-  /** Vrai : l'étape recommence seule. Faux : il faut la toucher à chaque cycle. */
-  automatique: boolean;
   /** Vrai pendant un cycle lancé à la main. */
   enMarche: boolean;
+  recrues: Recrue[];
+  /** Manager en poste. Sans lui, il faut toucher l'étape à chaque cycle. */
+  enPoste: string | null;
+  recrutements: number;
 }
 
 export interface Atelier extends Etape {
@@ -44,23 +55,32 @@ export interface Etat {
   quai: Decimal;
   vente: Navette;
   tempsJeu: number;
+  /** Dernier instant calculé, en millisecondes (0 = inconnu). */
+  derniereVisite: number;
+  /** Secondes avant le prochain « Doubler » gratuit. */
+  rechargeDoubler: number;
 }
 
-function nouvelleNavette(): Navette {
-  return {
-    niveau: 1, automatique: REGLES.automatiqueAuDepart, enMarche: false,
-    phase: 'repos', reste: 0, duree: 0, charge: new Decimal(0),
-  };
+/** Une étape : le monte-charge, la camionnette, ou l'index d'un atelier. */
+export type Cible = 'transport' | 'vente' | number;
+
+export function etapeDe(etat: Etat, cible: Cible): Etape {
+  const etape = typeof cible === 'number' ? etat.ateliers[cible] : etat[cible];
+  if (!etape) throw new Error(`Atelier ${cible} fermé`);
+  return etape;
 }
 
-export function nouvelAtelier(): Atelier {
-  return {
-    niveau: 1, automatique: REGLES.automatiqueAuDepart, enMarche: false,
-    stock: new Decimal(0), progression: 0,
-  };
-}
+export const toutesLesCibles = (etat: Etat): Cible[] => ['transport', 'vente', ...etat.ateliers.keys()];
 
-export function nouvelEtat(): Etat {
+const nouvelleEtape = (): Etape => ({ niveau: 1, enMarche: false, recrues: [], enPoste: null, recrutements: 0 });
+
+const nouvelleNavette = (): Navette =>
+  ({ ...nouvelleEtape(), phase: 'repos', reste: 0, duree: 0, charge: new Decimal(0) });
+
+export const nouvelAtelier = (): Atelier => ({ ...nouvelleEtape(), stock: new Decimal(0), progression: 0 });
+
+/** `maintenant` : heure en millisecondes, fournie par l'appelant pour garder ce code sans horloge. */
+export function nouvelEtat(maintenant = 0): Etat {
   return {
     version: VERSION,
     pieces: new Decimal(REGLES.piecesDepart),
@@ -70,5 +90,7 @@ export function nouvelEtat(): Etat {
     quai: new Decimal(0),
     vente: nouvelleNavette(),
     tempsJeu: 0,
+    derniereVisite: maintenant,
+    rechargeDoubler: 0,
   };
 }

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { acheter, debloquerAtelier, offre, toucher } from '../src/core/actions.ts';
-import { nouvelAtelier, nouvelEtat, type Etat } from '../src/core/etat.ts';
+import { nouvelAtelier, type Etat } from '../src/core/etat.ts';
 import { debits } from '../src/core/formules.ts';
 import { Decimal } from '../src/core/nombres.ts';
 import { deserialiser, serialiser } from '../src/core/sauvegarde.ts';
 import { tick } from '../src/core/tick.ts';
+import { etatAutomatique as nouvelEtat, poster } from './aides.ts';
 
 function avancer(etat: Etat, secondes: number): void {
   for (let i = 0; i < Math.round(secondes * 10); i++) tick(etat, 0.1);
@@ -24,7 +25,7 @@ describe('chaîne de production', () => {
   ];
   it.each(cas)('le revenu simulé suit la formule quand « %s » bloque', (goulot, niveaux, transport, vente) => {
     const etat = nouvelEtat();
-    etat.ateliers = niveaux.map((niveau) => ({ ...nouvelAtelier(), niveau }));
+    etat.ateliers = niveaux.map((niveau) => poster({ ...nouvelAtelier(), niveau }, 'presure'));
     etat.transport.niveau = transport;
     etat.vente.niveau = vente;
     const attendu = debits(etat);
@@ -44,7 +45,7 @@ describe('chaîne de production', () => {
 
   it('une étape non automatique ne fait qu’un cycle par appui', () => {
     const etat = nouvelEtat();
-    etat.ateliers[0]!.automatique = false;
+    etat.ateliers[0]!.enPoste = null;
     avancer(etat, 10);
     expect(valeurTotale(etat)).toBe(0);
     toucher(etat, 0);
@@ -90,6 +91,7 @@ describe('sauvegarde', () => {
     ['texte illisible', 'bonjour'],
     ['objet vide', '{}'],
     ['version future', serialiser({ ...nouvelEtat(), version: 999 })],
+    ['manager inconnu', serialiser(nouvelEtat()).replaceAll('presure', 'intrus')],
     ['niveau négatif', serialiser(nouvelEtat()).replace('"niveau":1', '"niveau":-4')],
     ['pièces non numériques', serialiser(nouvelEtat()).replace('"pieces":"0"', '"pieces":"NaN"')],
   ])('refuse : %s', (_nom, texte) => expect(() => deserialiser(texte)).toThrow());

@@ -1,12 +1,13 @@
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { capacite } from '../core/formules.ts';
-import type { Etat } from '../core/etat.ts';
+import type { Etape, Etat } from '../core/etat.ts';
+import { effets, estAutomatique } from '../core/managers.ts';
 import type { Decimal } from '../core/nombres.ts';
 import { boite, degrade, ENCRE, forme, meule, ombre, pile, reflet, rond, souris, texteCerne, type Ctx, type Pate } from './dessin.ts';
 
 /** Dimensions en pixels CSS. Elles doivent rester égales à celles de style.css. */
 export const PUITS = 76;
-export const HAUTEUR_SURFACE = 296;
+export const HAUTEUR_SURFACE = 314;
 export const HAUTEUR_ETAGE = 176;
 /** Hauteur du sol dans chaque rangée. */
 const SOL_SURFACE = 168;
@@ -145,6 +146,15 @@ function decorEtage(c: Ctx, l: number, index: number): void {
 
 // ---------- Éléments animés ----------
 
+/** Rappelle qu'une étape sans manager attend un appui. */
+function invite(c: Ctx, etape: Etape, aFaire: boolean, x: number, y: number, temps: number): void {
+  if (estAutomatique(etape) || etape.enMarche || !aFaire) return;
+  texteCerne(c, 'Touche !', x, y + Math.sin(temps * 5) * 3, 16, '#ffe14d');
+}
+
+const capaciteTransport = (etat: Etat) => capacite(TRANSPORT, etat.transport.niveau, effets(etat.transport).force);
+const capaciteVente = (etat: Etat) => capacite(VENTE, etat.vente.niveau, effets(etat.vente).force);
+
 /** Position du monte-charge en étages (0 = quai). */
 function positionMonteCharge(etat: Etat): number {
   const { phase, etage, reste, duree } = etat.transport;
@@ -171,8 +181,7 @@ function monteCharge(c: Ctx, etat: Etat, hautRangee: number, debutCable: number)
   if (y < -10 || y > HAUTEUR_SURFACE + 60) return;
   boite(c, CENTRE_PUITS - 25, y - 48, 50, 48, 6, degrade(c, y - 48, y, '#ffe07a', '#f0991e'), 3);
   boite(c, CENTRE_PUITS - 19, y - 40, 38, 33, 4, '#5a3c22', 2);
-  const { charge, niveau } = etat.transport;
-  const nombre = meulesVisibles(charge, capacite(TRANSPORT, niveau));
+  const nombre = meulesVisibles(etat.transport.charge, capaciteTransport(etat));
   for (let i = 0; i < Math.min(3, nombre); i++) meule(c, CENTRE_PUITS, y - 8 - i * 10, 28, 11, ambiance(i));
   boite(c, CENTRE_PUITS - 25, y - 9, 50, 9, 3, '#e2353f', 2.5);
 }
@@ -299,8 +308,10 @@ export class Scene {
 
   private dessinerSurface(c: Ctx, etat: Etat, temps: number, envols: Envol[]): void {
     monteCharge(c, etat, 0, 58);
-    pile(c, PUITS + 48, SOL_SURFACE, meulesVisibles(etat.quai, capacite(VENTE, etat.vente.niveau)), ambiance(1));
+    pile(c, PUITS + 48, SOL_SURFACE, meulesVisibles(etat.quai, capaciteVente(etat)), ambiance(1));
     dessinerVente(c, etat, this.largeur, temps);
+    invite(c, etat.transport, etat.ateliers.some((a) => a.stock.gt(0)), CENTRE_PUITS, SOL_SURFACE - 62, temps);
+    invite(c, etat.vente, etat.quai.gt(0), PUITS + 124, SOL_SURFACE - 54, temps);
     dessinerEnvols(c, envols, this.largeur);
   }
 
@@ -308,11 +319,12 @@ export class Scene {
     const atelier = etat.ateliers[this.index];
     if (!atelier) return;
     const a = ambiance(this.index);
-    const active = atelier.automatique || atelier.enMarche;
+    const active = estAutomatique(atelier) || atelier.enMarche;
     const centreCuve = PUITS + 180;
-    pile(c, PUITS + 48, SOL_ETAGE, meulesVisibles(atelier.stock, capacite(TRANSPORT, etat.transport.niveau)), a);
+    pile(c, PUITS + 48, SOL_ETAGE, meulesVisibles(atelier.stock, capaciteTransport(etat)), a);
     souris(c, centreCuve - 48, SOL_ETAGE, a.tablier, temps + this.index, 1, active);
     cuve(c, centreCuve, SOL_ETAGE, atelier.progression, temps + this.index, active);
+    invite(c, atelier, true, centreCuve, SOL_ETAGE - 56, temps);
     monteCharge(c, etat, HAUTEUR_SURFACE + this.index * HAUTEUR_ETAGE, 0);
   }
 }

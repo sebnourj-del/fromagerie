@@ -1,5 +1,5 @@
 import type { Etat } from '../core/etat.ts';
-import { bouton, creer, ecrire } from './dom.ts';
+import { bouton, creer, creerFenetre, ecrire } from './dom.ts';
 import { exporter, importer } from './stockage.ts';
 
 interface Liens {
@@ -17,7 +17,7 @@ const QUESTIONS = [
 
 /** Fenêtre des réglages : export, import et remise à zéro. */
 export function creerReglages(liens: Liens): () => void {
-  const fenetre = creer('dialog');
+  const fenetre = creerFenetre();
   const zone = creer('textarea');
   zone.setAttribute('aria-label', 'Texte de sauvegarde');
   zone.spellcheck = false;
@@ -70,7 +70,6 @@ export function creerReglages(liens: Liens): () => void {
     confirmations = 0;
     ecrire(effacer, QUESTIONS[0]!);
   });
-  document.body.append(fenetre);
 
   return () => {
     zone.value = '';

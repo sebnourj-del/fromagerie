@@ -1,12 +1,11 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
-import { nouvelAtelier, type Etape, type Etat } from './etat.ts';
+import { etapeDe, nouvelAtelier, type Cible, type Etape, type Etat } from './etat.ts';
 import { coutCumule, niveauxAchetables, type Prix } from './formules.ts';
+import { effets, estAutomatique } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
 export type ModeAchat = 1 | 10 | 100 | 'max';
-/** Une étape à améliorer : le monte-charge, la camionnette, ou l'index d'un atelier. */
-export type Cible = 'transport' | 'vente' | number;
 
 export interface Offre {
   quantite: number;
@@ -15,11 +14,9 @@ export interface Offre {
 }
 
 function etapeEtPrix(etat: Etat, cible: Cible): { etape: Etape; prix: Prix } {
-  if (cible === 'transport') return { etape: etat.transport, prix: TRANSPORT };
-  if (cible === 'vente') return { etape: etat.vente, prix: VENTE };
-  const etape = etat.ateliers[cible];
-  if (!etape) throw new Error(`Atelier ${cible} fermé`);
-  return { etape, prix: ATELIERS[cible]! };
+  const etape = etapeDe(etat, cible);
+  const config = typeof cible === 'number' ? ATELIERS[cible]! : cible === 'transport' ? TRANSPORT : VENTE;
+  return { etape, prix: { coutBase: config.coutBase / effets(etape).cout, facteurCout: config.facteurCout } };
 }
 
 /** Ce que propose le bouton d'achat. En MAX sans argent, on montre le prix d'un niveau. */
@@ -58,6 +55,6 @@ export function debloquerAtelier(etat: Etat): boolean {
 
 /** Lance un cycle à la main. Sans effet si l'étape tourne déjà toute seule. */
 export function toucher(etat: Etat, cible: Cible): void {
-  const { etape } = etapeEtPrix(etat, cible);
-  if (!etape.automatique) etape.enMarche = true;
+  const etape = etapeDe(etat, cible);
+  if (!estAutomatique(etape)) etape.enMarche = true;
 }

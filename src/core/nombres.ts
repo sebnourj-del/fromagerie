@@ -53,3 +53,12 @@ export function formaterDuree(secondes: number): string {
   const jours = Math.ceil(s / 86400);
   return jours < 1000 ? `${jours} j` : 'très longtemps';
 }
+
+/** Durée écoulée, à la minute près : « 2 h 10 min ». */
+export function formaterTemps(secondes: number): string {
+  const minutes = Math.max(1, Math.floor(secondes / 60));
+  const heures = Math.floor(minutes / 60);
+  if (heures >= 48) return `${Math.floor(heures / 24)} jours`;
+  if (heures === 0) return `${minutes} min`;
+  return minutes % 60 === 0 ? `${heures} h` : `${heures} h ${minutes % 60} min`;
+}

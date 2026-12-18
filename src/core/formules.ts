@@ -1,6 +1,7 @@
 import { ATELIERS, type ConfigAtelier } from '../config/ateliers.ts';
 import { TRANSPORT, VENTE, type ConfigNavette } from '../config/navettes.ts';
-import type { Etat } from './etat.ts';
+import type { Etape, Etat } from './etat.ts';
+import { effets, estAutomatique, type Effets } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
 export interface Prix {
@@ -26,25 +27,26 @@ export function niveauxAchetables(prix: Prix, niveau: number, pieces: Decimal): 
 }
 
 /** Valeur produite par seconde par un atelier. */
-export function productionAtelier(config: ConfigAtelier, niveau: number): Decimal {
-  return new Decimal(config.productionBase).mul(niveau);
+export function productionAtelier(config: ConfigAtelier, niveau: number, bonus = 1): Decimal {
+  return new Decimal(config.productionBase).mul(niveau).mul(bonus);
 }
 
 /** Valeur totale portée en un trajet. */
-export function capacite(config: ConfigNavette, niveau: number): Decimal {
-  return Decimal.pow(config.croissance, niveau - 1).mul(config.capaciteBase * config.travailleurs);
+export function capacite(config: ConfigNavette, niveau: number, force = 1): Decimal {
+  return Decimal.pow(config.croissance, niveau - 1).mul(config.capaciteBase * config.travailleurs * force);
 }
 
 /** Valeur chargée par seconde. */
-export function chargement(config: ConfigNavette, niveau: number): Decimal {
-  return Decimal.pow(config.croissance, niveau - 1).mul(config.chargementBase * config.travailleurs);
+export function chargement(config: ConfigNavette, niveau: number, force = 1): Decimal {
+  return Decimal.pow(config.croissance, niveau - 1).mul(config.chargementBase * config.travailleurs * force);
 }
 
 /** Débit maximal d'une navette : charge pleine / durée d'un aller-retour complet. */
-export function debitNavette(config: ConfigNavette, niveau: number, distance: number): Decimal {
-  const pleine = capacite(config, niveau);
-  const tempsChargement = pleine.div(chargement(config, niveau)).toNumber();
-  return pleine.div((2 * distance) / config.vitesse + tempsChargement);
+export function debitNavette(config: ConfigNavette, niveau: number, distance: number, bonus?: Effets): Decimal {
+  const { force = 1, vitesse = 1, cadence = 1 } = bonus ?? {};
+  const pleine = capacite(config, niveau, force);
+  const tempsChargement = pleine.div(chargement(config, niveau, force)).toNumber();
+  return pleine.mul(cadence).div((2 * distance) / (config.vitesse * vitesse) + tempsChargement);
 }
 
 export type NomEtape = 'ateliers' | 'transport' | 'vente';
@@ -57,12 +59,22 @@ export interface Debits {
   goulot: NomEtape;
 }
 
+interface OptionsDebits {
+  /** Ne compter que les étapes qui ont un manager. */
+  seulementAuto?: boolean;
+  /** Compter les capacités actives en ce moment. */
+  capacites?: boolean;
+}
+
 /** Débit de chaque étape. Le plus petit des trois fixe le revenu réel. */
-export function debits(etat: Etat): Debits {
-  const ateliers = etat.ateliers.reduce(
-    (total, a, i) => total.add(productionAtelier(ATELIERS[i]!, a.niveau)), new Decimal(0));
-  const transport = debitNavette(TRANSPORT, etat.transport.niveau, TRANSPORT.distance * etat.ateliers.length);
-  const vente = debitNavette(VENTE, etat.vente.niveau, VENTE.distance);
+export function debits(etat: Etat, { seulementAuto = false, capacites = true }: OptionsDebits = {}): Debits {
+  const siActive = (etape: Etape, calcul: (e: Effets) => Decimal) =>
+    seulementAuto && !estAutomatique(etape) ? new Decimal(0) : calcul(effets(etape, capacites));
+  const ateliers = etat.ateliers.reduce((total, a, i) => total.add(siActive(a, (e) =>
+    productionAtelier(ATELIERS[i]!, a.niveau, e.production * e.cadence))), new Decimal(0));
+  const transport = siActive(etat.transport, (e) =>
+    debitNavette(TRANSPORT, etat.transport.niveau, TRANSPORT.distance * etat.ateliers.length, e));
+  const vente = siActive(etat.vente, (e) => debitNavette(VENTE, etat.vente.niveau, VENTE.distance, e));
   const revenu = Decimal.min(ateliers, Decimal.min(transport, vente));
   const goulot = revenu.eq(ateliers) ? 'ateliers' : revenu.eq(transport) ? 'transport' : 'vente';
   return { ateliers, transport, vente, revenu, goulot };

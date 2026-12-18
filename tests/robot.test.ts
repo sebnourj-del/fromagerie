@@ -8,6 +8,7 @@ import { acheterCave } from '../src/core/cave.ts';
 import { doubler, payerAbsence } from '../src/core/horsLigne.ts';
 import { activerCapacite, candidats, recruter } from '../src/core/managers.ts';
 import { Decimal } from '../src/core/nombres.ts';
+import { recupererDefi, renouvelerDefis } from '../src/core/defis.ts';
 import { recupererObjectif } from '../src/core/objectifs.ts';
 import { vendreFromagerie } from '../src/core/prestige.ts';
 import { voyager } from '../src/core/regions.ts';
@@ -42,6 +43,9 @@ function agir(etat: Etat, h: () => number, maintenant: number): void {
     () => activerCapacite(etat, cible),
     () => declencherEruption(etat),
     () => recupererObjectif(etat, Math.floor(h() * 3)),
+    () => recupererDefi(etat, Math.floor(h() * 3)),
+    // Des journées d'une demi-heure, pour en voir passer beaucoup.
+    () => renouvelerDefis(etat, Math.floor(maintenant / 18e5)),
     () => parmi([prendreBoostGratuit, acheterBoost, sauterDansLeTemps])(etat),
     () => acheterAmelioration(etat, parmi(AMELIORATIONS).id),
     () => { if (h() < 0.05) vendreFromagerie(etat); },

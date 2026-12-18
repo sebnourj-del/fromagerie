@@ -1,4 +1,5 @@
 import { ATELIERS } from '../config/ateliers.ts';
+import { noter } from './defis.ts';
 import { etapeDe, nouvelAtelier, type Cible, type Etape, type Etat } from './etat.ts';
 import { coutCumule, niveauxAchetables, type Prix } from './formules.ts';
 import { configDe, effets, estAutomatique, placerEquipeDeDepart } from './managers.ts';
@@ -35,6 +36,7 @@ export function acheter(etat: Etat, cible: Cible, mode: ModeAchat): boolean {
   if (!possible) return false;
   payer(etat, cout);
   etapeEtPrix(etat, cible).etape.niveau += quantite;
+  noter(etat, 'niveaux', quantite);
   return true;
 }
 

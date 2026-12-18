@@ -3,6 +3,7 @@ import { PRIX_LINGOTS } from '../config/boosts.ts';
 import { MANAGERS, RECRUTEMENT, type ConfigManager, type Metier } from '../config/managers.ts';
 import { TRANSPORT, VENTE, type ConfigNavette } from '../config/navettes.ts';
 import { PALIERS } from '../config/paliers.ts';
+import { noter } from './defis.ts';
 import { etapeDe, toutesLesCibles, type Cible, type Etape, type Etat, type Recrue } from './etat.ts';
 import { remisePrix } from './etoiles.ts';
 import { Decimal } from './nombres.ts';
@@ -102,6 +103,7 @@ export function recruter(etat: Etat, cible: Cible, id: string, monnaie: Monnaie 
   const etape = etapeDe(etat, cible);
   etape.recrutements++;
   etat.recrutementsTotal++;
+  noter(etat, 'recrutements');
   const double = etape.recrues.find((r) => r.id === id);
   if (double) double.niveau++;
   else {
@@ -138,6 +140,7 @@ export function activerCapacite(etat: Etat, cible: Cible): boolean {
   recrue.effet = duree;
   recrue.recharge = recharge;
   etat.capacitesLancees++;
+  noter(etat, 'capacites');
   return true;
 }
 

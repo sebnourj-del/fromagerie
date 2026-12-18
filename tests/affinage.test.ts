@@ -118,8 +118,8 @@ describe('cave', () => {
   });
 
   it('une sauvegarde v7 est reprise sans meule, et une cave impossible est refusée', () => {
-    const { affinages: _a, meules: _m, meulesDepensees: _d, cave: _c, ...v7 } = pret();
-    expect(deserialiser(JSON.stringify({ ...v7, version: 7 }))).toMatchObject({ version: 8, affinages: 0, cave: nouvelEtat().cave });
+    const { affinages: _a, meules: _m, meulesDepensees: _d, cave: _c, collection: _co, defis: _de, ...v7 } = pret();
+    expect(deserialiser(JSON.stringify({ ...v7, version: 7 }))).toMatchObject({ version: 9, affinages: 0, cave: nouvelEtat().cave });
     const faux = riche();
     faux.cave.renommee = 99;
     expect(() => deserialiser(serialiser(faux))).toThrow();

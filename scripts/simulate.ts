@@ -11,6 +11,8 @@ import { REGIONS, type ConfigRegion } from '../src/config/regions.ts';
 import { acheter, debloquerAtelier, toucher } from '../src/core/actions.ts';
 import { affiner, meulesPossibles, seuilAffinage } from '../src/core/affinage.ts';
 import { acheterBoost, prendreBoostGratuit } from '../src/core/boosts.ts';
+import { ETIQUETTES_MAX, fromagesComplets, nombreEtiquettes } from '../src/core/collection.ts';
+import { PLACES, recupererDefi, renouvelerDefis } from '../src/core/defis.ts';
 import { acheterCave, coutCave } from '../src/core/cave.ts';
 import { etapeDe, nouvelEtat, toutesLesCibles, type Cible } from '../src/core/etat.ts';
 import { acheterAmelioration, coutAmelioration, etoilesTotales } from '../src/core/etoiles.ts';
@@ -31,6 +33,8 @@ const HEURES = Number(process.argv[3] ?? 100);
 const PAS = 0.5;
 const PRESTIGES_PAR_REGION = 5;
 const LIMITE_S = 4 * 3600;
+/** Une journée de défis passe toutes les deux heures de jeu. */
+const JEU_PAR_JOUR_S = 2 * 3600;
 /** Une recrue de plus est achetée quand elle coûte moins que ce nombre de secondes de revenu. */
 const SECONDES_POUR_RECRUE = 30;
 
@@ -98,6 +102,8 @@ function agir(): void {
     activerCapacite(etat, cible);
   }
   for (const place of etat.objectifs.keys()) lingotsGagnes += recupererObjectif(etat, place);
+  lingotsGagnes += renouvelerDefis(etat, 1 + Math.floor(etat.tempsJeu / JEU_PAR_JOUR_S));
+  for (let place = 0; place < PLACES; place++) lingotsGagnes += recupererDefi(etat, place)?.lingots ?? 0;
   declencherEruption(etat);
   prendreBoostGratuit(etat);
   if (etat.boost === 0) acheterBoost(etat);
@@ -223,11 +229,11 @@ function jouerCampagne(): void {
     const gagnees = affiner(etat);
     depenserMeules();
     const cave = CAVE.map(({ id }) => etat.cave[id]).join('/');
-    console.log(`${heures()} : affinage ${etat.affinages} après ${((etat.tempsJeu - debut) / 3600).toFixed(1)} h et ${ventes} ventes, +${formater(gagnees)} meules (${formater(etat.meules)}), cave ${cave}, attente max ${minutes(pire)}`);
+    console.log(`${heures()} : affinage ${etat.affinages} après ${((etat.tempsJeu - debut) / 3600).toFixed(1)} h et ${ventes} ventes, +${formater(gagnees)} meules (${formater(etat.meules)}), cave ${cave}, attente max ${minutes(pire)}, étiquettes ${nombreEtiquettes(etat.collection)}`);
     avancer();
     [debut, ventes, pire] = [etat.tempsJeu, 0, 0];
   }
-  console.log(`Fin à ${heures()} : ${record} ateliers au mieux, ${lingotsGagnes} lingots gagnés`);
+  console.log(`Fin à ${heures()} : ${record} ateliers au mieux, ${lingotsGagnes} lingots gagnés, ${nombreEtiquettes(etat.collection)} étiquettes sur ${ETIQUETTES_MAX} (${fromagesComplets(etat.collection)} fromages complets)`);
 }
 
 if (CAMPAGNE) {

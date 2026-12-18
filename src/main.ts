@@ -1,4 +1,5 @@
 import { HORS_LIGNE, REGLES } from './config/regles.ts';
+import { renouvelerDefis } from './core/defis.ts';
 import { nouvelEtat, type Etat } from './core/etat.ts';
 import { payerAbsence, tempsEcoule } from './core/horsLigne.ts';
 import { formater } from './core/nombres.ts';
@@ -6,6 +7,7 @@ import { oublierAbsences } from './core/regions.ts';
 import { tick } from './core/tick.ts';
 import { montrerOuvertAilleurs } from './ui/ailleurs.ts';
 import { App } from './ui/app.ts';
+import { jourLocal } from './ui/defis.ts';
 import { preparerInstallation } from './ui/installation.ts';
 import { creerReglages } from './ui/reglages.ts';
 import { creerRetour } from './ui/retour.ts';
@@ -73,6 +75,12 @@ function revenirDAbsence(secondes: number): void {
   else app.annoncer(`Pendant ton absence : +${formater(retour.gains)} pièces`);
 }
 
+/** À minuit, ou au retour du joueur : les défis changent, et ceux qu'il a oublié de récupérer sont versés. */
+function verifierJour(maintenant: number): void {
+  const oublies = renouvelerDefis(etat, jourLocal(maintenant));
+  if (oublies > 0) app.annoncer(`Défis d’hier : +${oublies} lingots`);
+}
+
 preparerInstallation();
 document.addEventListener('click', (e) => {
   if (e.target instanceof Element && e.target.closest('button:not(.achat, .poste, .region, .regle)')) ressentir('clic');
@@ -92,6 +100,7 @@ function boucle(instant: number): void {
   etat.derniereVisite = maintenant;
   if (ecoule > REGLES.rattrapageMaxS) revenirDAbsence(ecoule);
   else retard += ecoule;
+  verifierJour(maintenant);
   let avance = false;
   while (retard >= PAS) {
     app.recevoir(tick(etat, PAS));

@@ -1,5 +1,6 @@
 import { nouvellePartie, type Etat, type Partie } from './etat.ts';
 import { facteurEtoiles } from './cave.ts';
+import { noter } from './defis.ts';
 import { caisseDeDepart, configRegion } from './etoiles.ts';
 import { placerEquipeDeDepart } from './managers.ts';
 import { Decimal } from './nombres.ts';
@@ -33,6 +34,7 @@ export function vendreFromagerie(etat: Etat): Decimal {
   if (gagnees.lte(0)) return gagnees;
   Object.assign(etat, partieDeDepart(etat, etat.etoiles.add(gagnees)));
   etat.prestiges++;
+  noter(etat, 'ventes');
   calmerRegion(etat);
   placerEquipeDeDepart(etat);
   return gagnees;

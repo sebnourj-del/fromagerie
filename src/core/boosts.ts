@@ -1,4 +1,5 @@
 import { BOOSTS, PRIX_LINGOTS } from '../config/boosts.ts';
+import { noter } from './defis.ts';
 import type { Etat } from './etat.ts';
 import { crediter, debits } from './formules.ts';
 import type { Decimal } from './nombres.ts';
@@ -14,12 +15,14 @@ export function prendreBoostGratuit(etat: Etat): boolean {
   if (etat.rechargeBoost > 0) return false;
   etat.rechargeBoost = BOOSTS.rechargeGratuitS;
   etat.boost += BOOSTS.dureeS;
+  noter(etat, 'boosts');
   return true;
 }
 
 export function acheterBoost(etat: Etat): boolean {
   if (!payerEnLingots(etat, PRIX_LINGOTS.boost)) return false;
   etat.boost += BOOSTS.dureeS;
+  noter(etat, 'boosts');
   return true;
 }
 

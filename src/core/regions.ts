@@ -1,5 +1,6 @@
 import { REGIONS, type IdRegion } from '../config/regions.ts';
 import { diviseurRegions } from './cave.ts';
+import { noter } from './defis.ts';
 import type { Etat, Partie } from './etat.ts';
 import { configRegion, etoilesTotales, plafondHorsLigneS } from './etoiles.ts';
 import { crediter, debits } from './formules.ts';
@@ -55,6 +56,7 @@ export function voyager(etat: Etat, id: IdRegion, maintenant: number): Decimal |
   delete etat.ailleurs[id];
   Object.assign(etat, destination);
   etat.region = id;
+  noter(etat, 'voyages');
   calmerRegion(etat);
   if (!attente) {
     placerEquipeDeDepart(etat);

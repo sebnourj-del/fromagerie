@@ -1,6 +1,7 @@
 import { AMELIORATIONS, EFFETS_ETOILES, type ConfigAmelioration, type IdAmelioration } from '../config/prestige.ts';
 import { REGIONS, type ConfigRegion, type IdRegion } from '../config/regions.ts';
 import { bonusMeules } from './cave.ts';
+import { bonusCollection } from './collection.ts';
 import type { Etat } from './etat.ts';
 import { Decimal } from './nombres.ts';
 
@@ -28,7 +29,8 @@ export function etoilesTotales(etat: Etat): Decimal {
 }
 
 export function multiplicateurPermanent(etat: Etat): Decimal {
-  return bonusEtoiles(etat).mul(bonusMeules(etat.meules)).mul(configRegion(etat.region).multiplicateur).mul(1 + EFFETS_ETOILES.ventes * etat.ameliorations.ventes);
+  return bonusEtoiles(etat).mul(bonusMeules(etat.meules)).mul(bonusCollection(etat.collection))
+    .mul(configRegion(etat.region).multiplicateur).mul(1 + EFFETS_ETOILES.ventes * etat.ameliorations.ventes);
 }
 
 export const remisePrix = (etat: Etat): number => 1 + EFFETS_ETOILES.prix * etat.ameliorations.prix;

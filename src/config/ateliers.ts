@@ -28,7 +28,7 @@ const ECHELLE = {
   production: { base: 2, facteur: 7 },
   coutBase: { base: 15, facteur: 25 },
   /** À partir de ce rang, les prix montent plus vite : ce sont les ateliers des affinages. */
-  rangsChers: { debut: 11, facteur: 60 },
+  rangsChers: { debut: 11, facteur: 70 },
   /** Prix d'ouverture et du premier manager, en multiples du prix de base. */
   deblocage: 8,
   manager: 2,

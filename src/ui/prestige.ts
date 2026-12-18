@@ -12,6 +12,7 @@ import {
 } from './dom.ts';
 import { feter } from './fete.ts';
 import { ressentir } from './sensations.ts';
+import { Volets } from './volets.ts';
 
 interface Liens {
   lireEtat: () => Etat;
@@ -60,20 +61,18 @@ export class EcranPrestige {
   private readonly vendre = bouton('simple principal', () => this.demander(), 'Vendre');
   private readonly reserve = creer('p', 'aide');
   /** Vente d'une région, puis affinage de toutes : le second volet n'apparaît qu'en fin de partie. */
-  private readonly volets = creer('div', 'volets');
+  private readonly volets = new Volets(() => this.actualiser(this.liens.lireEtat()));
   private readonly vente = creer('div');
   private readonly affinage: VoletAffinage;
-  private readonly choix: { bouton: HTMLButtonElement; contenu: HTMLElement; alerte: (etat: Etat) => boolean }[] = [];
   private readonly articles: ((etat: Etat) => void)[] = [];
 
   constructor(liens: Liens) {
     this.liens = liens;
     this.page.setAttribute('aria-label', 'Prestige');
     this.affinage = new VoletAffinage(liens);
-    this.ajouterVolet('Vente', IMAGES_VOLETS.vente, this.vente, (etat) => this.alerteVente(etat));
-    this.ajouterVolet('Affinage', IMAGES_VOLETS.affinage, this.affinage.element, (etat) => this.affinage.alerte(etat));
-    this.page.append(this.volets, this.vente, this.affinage.element);
-    this.ouvrirVolet(this.vente);
+    this.volets.ajouter('Vente', IMAGES_VOLETS.vente, this.vente, (etat) => this.alerteVente(etat));
+    this.volets.ajouter('Affinage', IMAGES_VOLETS.affinage, this.affinage.element, (etat) => this.affinage.alerte(etat));
+    this.page.append(this.volets.element, this.vente, this.affinage.element);
     this.vente.append(
       creer('article', 'etape', creer('span', 'visage', icone(ETOILE)), creer('div', 'infos', this.total, this.bonusActuel)),
       creer('article', 'etape', creer('div', 'infos', this.offre, this.barre.element, this.suite), this.vendre),
@@ -81,22 +80,6 @@ export class EcranPrestige {
       ...AMELIORATIONS.map((a) => this.creerArticle(a)),
     );
     this.fenetre.append(this.contenu);
-  }
-
-  private ajouterVolet(titre: string, image: string, contenu: HTMLElement, alerte: (etat: Etat) => boolean): void {
-    const b = bouton('', () => {
-      this.ouvrirVolet(contenu);
-      this.actualiser(this.liens.lireEtat());
-    }, icone(image), titre);
-    this.volets.append(b);
-    this.choix.push({ bouton: b, contenu, alerte });
-  }
-
-  private ouvrirVolet(contenu: HTMLElement): void {
-    for (const volet of this.choix) {
-      volet.contenu.hidden = volet.contenu !== contenu;
-      volet.bouton.setAttribute('aria-pressed', String(volet.contenu === contenu));
-    }
   }
 
   private creerArticle({ id, nom, max }: ConfigAmelioration): HTMLElement {
@@ -173,9 +156,9 @@ export class EcranPrestige {
   actualiser(etat: Etat): void {
     if (this.page.hidden) return;
     const visible = affinageVisible(etat);
-    if (this.volets.hidden === visible) this.volets.hidden = !visible;
-    if (!visible) this.ouvrirVolet(this.vente);
-    for (const { bouton: b, alerte } of this.choix) b.classList.toggle('alerte', visible && alerte(etat));
+    if (this.volets.element.hidden === visible) this.volets.element.hidden = !visible;
+    if (!visible) this.volets.ouvrir(this.vente);
+    this.volets.actualiser(etat);
     if (this.vente.hidden) this.affinage.actualiser(etat);
     else this.actualiserVente(etat);
   }

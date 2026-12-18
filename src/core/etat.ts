@@ -1,12 +1,13 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { CAVE, type IdCave } from '../config/affinage.ts';
+import type { TypeDefi } from '../config/defis.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import { AMELIORATIONS, type IdAmelioration } from '../config/prestige.ts';
-import type { IdRegion } from '../config/regions.ts';
+import { REGIONS, type IdRegion } from '../config/regions.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 8;
+export const VERSION = 9;
 
 /** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
 export interface Recrue {
@@ -67,6 +68,13 @@ export interface PartieAilleurs extends Partie {
   depuis: number;
 }
 
+/** Un défi du jour. Sa place dans la liste fixe sa difficulté. */
+export interface Defi {
+  type: TypeDefi;
+  fait: number;
+  recupere: boolean;
+}
+
 /** Tout l'état du jeu : un seul objet, qui se convertit directement en JSON. La région affichée est à plat. */
 export interface Etat extends Partie {
   version: number;
@@ -103,6 +111,10 @@ export interface Etat extends Partie {
   meules: Decimal;
   meulesDepensees: Decimal;
   cave: Record<IdCave, number>;
+  /** Numéros des fromages déjà réussis dans chaque région, en ordre croissant. Jamais effacés. */
+  collection: Record<IdRegion, number[]>;
+  /** Défis du jour (numéro du jour local, 0 = pas encore tirés) et tampons de la carte de fidélité. */
+  defis: { jour: number; liste: Defi[]; tampons: number };
 }
 
 /** Une étape : le monte-charge, la camionnette, ou l'index d'un atelier. */
@@ -145,6 +157,12 @@ export const nouvelAffinage = () => ({
   cave: Object.fromEntries(CAVE.map((c) => [c.id, 0])) as Record<IdCave, number>,
 });
 
+/** La collection et les défis du jour, jamais remis à zéro. */
+export const nouvelleCollection = () => ({
+  collection: Object.fromEntries(REGIONS.map((r) => [r.id, []])) as unknown as Record<IdRegion, number[]>,
+  defis: { jour: 0, liste: [] as Defi[], tampons: 0 },
+});
+
 /** Une fromagerie toute neuve. */
 export const nouvellePartie = (): Partie => ({
   pieces: new Decimal(REGLES.piecesDepart),
@@ -170,5 +188,6 @@ export function nouvelEtat(maintenant = 0): Etat {
     ...nouveauPrestige(),
     ...nouvellesRegles(),
     ...nouvelAffinage(),
+    ...nouvelleCollection(),
   };
 }

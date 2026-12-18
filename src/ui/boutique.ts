@@ -71,7 +71,7 @@ export class EcranBoutique {
     const pret = etat.rechargeBoost <= 0;
     ecrire(this.enCours, etat.boost > 0
       ? `Boost en cours : revenus ×${BOOSTS.facteur} encore ${formaterDuree(etat.boost)}.`
-      : 'Les lingots se gagnent avec les objectifs.');
+      : 'Les lingots se gagnent avec les défis et les objectifs.');
     ecrire(this.texteGratuit, pret ? 'Gratuit' : formaterDuree(etat.rechargeBoost));
     ecrire(this.saut, gains.gt(0)
       ? `Une heure de production tout de suite : +${formater(gains)} pièces`

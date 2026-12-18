@@ -1,5 +1,6 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { BOOSTS } from '../config/boosts.ts';
+import { COLLECTION } from '../config/collection.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { acheter, coutProchainAtelier, debloquerAtelier, offre, toucher, type ModeAchat } from '../core/actions.ts';
 import { etapeDe, toutesLesCibles, type Cible, type Etat } from '../core/etat.ts';
@@ -8,6 +9,7 @@ import { effets, estAutomatique, metierDe } from '../core/managers.ts';
 import { formater, formaterDuree, formaterPrix, Decimal } from '../core/nombres.ts';
 import { bonusDuPalier, paliersFranchis, prochainPalier } from '../core/paliers.ts';
 import { passerTutoriel } from '../core/tutoriel.ts';
+import { configRegion } from '../core/etoiles.ts';
 import { carteOuverte } from '../core/regions.ts';
 import type { Evenement } from '../core/tick.ts';
 import { EcranBoutique } from './boutique.ts';
@@ -157,7 +159,7 @@ export class App {
       this.onglets.push({ bouton: bouton('', () => this.ouvrirOnglet(page), icone(image), titre), page, alerte });
     ajouter('Production', CUVE, this.production, () => false);
     ajouter('Managers', SOURIS, this.managers.page, (etat) => this.managers.aRecruter(etat));
-    ajouter('Objectifs', CIBLE, this.objectifs.page, (etat) => this.objectifs.aRecuperer(etat));
+    ajouter('Objectifs', CIBLE, this.objectifs.page, (etat) => this.objectifs.alerte(etat));
     ajouter('Prestige', ETOILE, this.prestige.page, (etat) => this.prestige.alerte(etat));
     ajouter('Boutique', PANIER, this.boutique.page, (etat) => etat.rechargeBoost <= 0);
     const barre = creer('nav', 'onglets', ...this.onglets.map((o) => o.bouton));
@@ -421,10 +423,26 @@ export class App {
   }
 
   recevoir(evenements: Evenement[]): void {
+    if (evenements.length === 0) return;
+    const ventes = evenements.filter((e) => e.type === 'vente');
+    const etiquettes = evenements.filter((e) => e.type === 'etiquette').map((e) => e.atelier);
     // Une vente automatique reste silencieuse : le son lasserait vite.
-    if (evenements.length > 0 && !estAutomatique(this.liens.lireEtat().vente)) ressentir('piece');
-    for (const { montant } of evenements) this.envols.push({ texte: `+${formater(montant)}`, age: 0 });
+    if (ventes.length > 0 && !estAutomatique(this.liens.lireEtat().vente)) ressentir('piece');
+    for (const { montant } of ventes) this.envols.push({ texte: `+${formater(montant)}`, age: 0 });
     if (this.envols.length > 4) this.envols = this.envols.slice(-4);
+    if (etiquettes.length > 0) this.montrerEtiquettes(etiquettes);
+  }
+
+  /** Nouvelles étiquettes de la collection. Plusieurs d'un coup : par exemple après une mise à jour du jeu. */
+  private montrerEtiquettes(ateliers: number[]): void {
+    const { nom } = configRegion(this.liens.lireEtat().region);
+    const bonus = Math.round(100 * COLLECTION.bonusParEtiquette * ateliers.length);
+    for (const atelier of ateliers) this.objectifs.signalerEtiquette(atelier);
+    this.annoncer(ateliers.length === 1
+      ? `Nouvelle étiquette : ${ATELIERS[ateliers[0]!]!.nom}, ${nom} (+${bonus}\u00a0% de revenus)`
+      : `${ateliers.length} nouvelles étiquettes, ${nom} (+${bonus}\u00a0% de revenus)`);
+    ressentir('recrue');
+    this.apresAction();
   }
 
   /** Redessine seulement les rangées visibles à l'écran. */

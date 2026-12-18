@@ -1,10 +1,12 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { CAVE } from '../config/affinage.ts';
 import { AMELIORATIONS } from '../config/prestige.ts';
+import { DEFIS, TYPES_DEFIS } from '../config/defis.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import { REGIONS, type IdRegion } from '../config/regions.ts';
 import type { Metier } from '../config/managers.ts';
-import { nouvelAffinage, nouveauPrestige, nouveauxBonus, nouvellesRegles, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
+import { nouvelAffinage, nouvelleCollection, nouveauPrestige, nouveauxBonus, nouvellesRegles, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
+import { PLACES, valeurDefi } from './defis.ts';
 import { configManager } from './managers.ts';
 import { ETAPES_TUTORIEL } from './tutoriel.ts';
 import { Decimal } from './nombres.ts';
@@ -30,6 +32,8 @@ export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
   },
   /** v7 → v8 : aucun affinage encore. */
   7: (brut) => ({ ...brut, ...JSON.parse(JSON.stringify(nouvelAffinage())) }),
+  /** v8 → v9 : les étiquettes des ateliers déjà assez hauts sont rangées au premier tick. */
+  8: (brut) => ({ ...brut, ...nouvelleCollection() }),
 };
 
 /** Place de l'objectif « deuxième région », inséré dans la liste en v5. */
@@ -121,6 +125,32 @@ function objectifs(v: unknown, prochain: number): number[] {
   const numeros = v.map((n) => entier(n, 0));
   if (new Set(numeros).size !== numeros.length || numeros.some((n) => n >= prochain)) throw new Error('Objectifs invalides');
   return numeros;
+}
+
+function collection(v: unknown): Etat['collection'] {
+  const brut = objet(v);
+  return Object.fromEntries(REGIONS.map(({ id }) => {
+    const liste = brut[id];
+    if (!Array.isArray(liste)) throw new Error('Collection invalide');
+    const numeros = liste.map((n) => entier(n, 0));
+    if (numeros.some((n, i) => n >= ATELIERS.length || (i > 0 && n <= numeros[i - 1]!))) throw new Error('Collection invalide');
+    return [id, numeros];
+  })) as unknown as Etat['collection'];
+}
+
+function defis(v: unknown): Etat['defis'] {
+  const brut = objet(v);
+  if (!Array.isArray(brut.liste) || ![0, PLACES].includes(brut.liste.length)) throw new Error('Défis invalides');
+  const liste = brut.liste.map((d, place) => {
+    const defi = objet(d);
+    const type = TYPES_DEFIS.find((t) => t.type === defi.type)?.type;
+    const fait = entier(defi.fait, 0);
+    if (!type || fait > valeurDefi(type, place)) throw new Error('Défi invalide');
+    return { type, fait, recupere: defi.recupere === true };
+  });
+  const tampons = entier(brut.tampons, 0);
+  if (tampons >= DEFIS.tampons) throw new Error('Tampons invalides');
+  return { jour: entier(brut.jour, 0), liste, tampons };
 }
 
 function etape(brut: Brut, metier: Metier): Etape {
@@ -230,5 +260,7 @@ export function deserialiser(texte: string): Etat {
     meules: grandNombre(brut.meules),
     meulesDepensees: grandNombre(brut.meulesDepensees),
     cave: niveaux(brut.cave, CAVE),
+    collection: collection(brut.collection),
+    defis: defis(brut.defis),
   };
 }

@@ -1,5 +1,7 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
+import { recolterEtiquettes } from './collection.ts';
+import { noter } from './defis.ts';
 import type { Etape, Etat, Navette, Phase } from './etat.ts';
 import { capacite, chargement, crediter, multiplicateurRevenu, productionAtelier } from './formules.ts';
 import { avancerMinuteries, effets, estAutomatique } from './managers.ts';
@@ -7,10 +9,10 @@ import { Decimal } from './nombres.ts';
 import { apresVente } from './regles.ts';
 
 /** Ce qui vient de se passer, pour que l'affichage puisse réagir. */
-export interface Evenement {
-  type: 'vente';
-  montant: Decimal;
-}
+export type Evenement =
+  | { type: 'vente'; montant: Decimal }
+  /** Étiquette gagnée pour l'atelier de ce rang, dans la région affichée. */
+  | { type: 'etiquette'; atelier: number };
 
 const peutTravailler = (etape: Etape) => estAutomatique(etape) || etape.enMarche;
 
@@ -104,6 +106,7 @@ function avancerVente(etat: Etat, dt: number, evenements: Evenement[]): void {
     const montant = vente.charge.mul(multiplicateurRevenu(etat));
     crediter(etat, montant);
     apresVente(etat);
+    noter(etat, 'livraisons');
     evenements.push({ type: 'vente', montant });
     vente.charge = new Decimal(0);
     entrer(vente, 'retour', trajet);
@@ -123,6 +126,7 @@ export function tick(etat: Etat, dt: number): Evenement[] {
   avancerTransport(etat, dt);
   avancerVente(etat, dt, evenements);
   avancerMinuteries(etat, dt);
+  for (const atelier of recolterEtiquettes(etat)) evenements.push({ type: 'etiquette', atelier });
   etat.tempsJeu += dt;
   return evenements;
 }

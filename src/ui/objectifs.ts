@@ -2,9 +2,12 @@ import { OBJECTIFS_ACTIFS, type Objectif } from '../config/objectifs.ts';
 import type { Etat } from '../core/etat.ts';
 import { Decimal, formater } from '../core/nombres.ts';
 import { estAtteint, objectif, progres, recupererObjectif } from '../core/objectifs.ts';
-import { activer, bouton, creer, creerBarre, ecrire, icone, LINGOT } from './dom.ts';
+import { ALBUM, VoletCollection } from './collection.ts';
+import { PanneauDefis } from './defis.ts';
+import { activer, bouton, CIBLE, creer, creerBarre, ecrire, icone, LINGOT } from './dom.ts';
 import { ressentir } from './sensations.ts';
 import { nomEtape } from './managers.ts';
+import { Volets } from './volets.ts';
 
 interface Liens {
   lireEtat: () => Etat;
@@ -25,16 +28,27 @@ function texteObjectif(but: Objectif): string {
   }
 }
 
-/** L'onglet Objectifs : trois cartes fixes, dont seul le contenu change. */
+/** L'onglet Objectifs : les défis du jour et trois objectifs de fond, puis la collection dans un second volet. */
 export class EcranObjectifs {
   readonly page = creer('section', 'page');
   private readonly liens: Liens;
   private readonly cartes: ((etat: Etat) => void)[] = [];
+  private readonly defis: PanneauDefis;
+  private readonly collection: VoletCollection;
+  private readonly buts = creer('div');
+  private readonly volets = new Volets(() => this.actualiser(this.liens.lireEtat()));
 
   constructor(liens: Liens) {
     this.liens = liens;
     this.page.setAttribute('aria-label', 'Objectifs');
-    this.page.append(
+    this.defis = new PanneauDefis(liens);
+    this.collection = new VoletCollection(liens.lireEtat);
+    this.volets.ajouter('Défis', CIBLE, this.buts, (etat) => this.butAtteint(etat));
+    this.volets.ajouter('Collection', ALBUM, this.collection.element, () => this.collection.alerte());
+    this.page.append(this.volets.element, this.buts, this.collection.element);
+    this.buts.append(
+      this.defis.element,
+      creer('h2', 'section', 'Objectifs'),
       creer('p', 'aide', 'Chaque objectif rapporte des lingots, à dépenser dans la boutique. Un nouveau le remplace aussitôt.'),
       ...Array.from({ length: OBJECTIFS_ACTIFS }, (_, place) => this.creerCarte(place)),
     );
@@ -69,11 +83,27 @@ export class EcranObjectifs {
     this.liens.apresAction();
   }
 
-  aRecuperer(etat: Etat): boolean {
-    return etat.objectifs.some((numero) => estAtteint(etat, numero));
+  /** Une étiquette vient d'être gagnée pour cet atelier. */
+  signalerEtiquette(atelier: number): void {
+    this.collection.signaler(atelier);
+  }
+
+  /** Pour le « ! » de l'onglet : quelque chose à récupérer, ou une étiquette à découvrir. */
+  alerte(etat: Etat): boolean {
+    return this.butAtteint(etat) || this.collection.alerte();
+  }
+
+  private butAtteint(etat: Etat): boolean {
+    return this.defis.alerte(etat) || etat.objectifs.some((numero) => estAtteint(etat, numero));
   }
 
   actualiser(etat: Etat): void {
-    if (!this.page.hidden) for (const maj of this.cartes) maj(etat);
+    const albumOuvert = !this.page.hidden && this.buts.hidden;
+    if (!albumOuvert) this.collection.oublierNouveaux();
+    if (this.page.hidden) return;
+    this.volets.actualiser(etat);
+    if (albumOuvert) return this.collection.actualiser(etat);
+    this.defis.actualiser(etat);
+    for (const maj of this.cartes) maj(etat);
   }
 }

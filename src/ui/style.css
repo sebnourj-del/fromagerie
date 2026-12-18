@@ -91,7 +91,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .carte .titre { font-size: 13px; font-weight: 600; line-height: 1.1; }
 .carte .sous { white-space: nowrap; font-size: 12.5px; font-weight: 500; color: var(--texte-doux); }
 
-/* Choix entre la vente et l'affinage, en haut de l'onglet Prestige. */
+/* Choix entre deux contenus, en haut d'un onglet. */
 .volets { display: flex; gap: 8px; margin-bottom: 12px; }
 .volets button { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border: 0; border-radius: 16px; background: #f0dcb4; color: var(--texte-doux); font-size: 16px; font-weight: 600; }
 .volets button[aria-pressed="true"] { background: linear-gradient(var(--miel-haut), #ffb52e); color: var(--encre); box-shadow: 0 3px 0 var(--miel-bord); }
@@ -99,6 +99,40 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .volets .alerte::after { content: '!'; position: absolute; top: -6px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: #e2353f; color: #fff; font-size: 15px; line-height: 22px; text-align: center; }
 .prix-meule { background: linear-gradient(#ffffff59, #ffffff00 45%), linear-gradient(#f59a3c, #cf5f17); --bord: #8f3c0a; }
 .prix-meule:disabled { background: var(--gris); }
+
+/* Défis du jour et carte de fidélité. */
+.page .section { margin: 18px 0 4px; text-align: center; font-size: 20px; font-weight: 600; }
+.tampons { display: flex; gap: 6px; margin: 7px 0 5px; }
+.tampons i { flex: 1; max-width: 36px; aspect-ratio: 1; border: 2px dashed #cfa869; border-radius: 50%; }
+.tampons .plein { border: 2px solid var(--encre); background: radial-gradient(circle at 34% 36%, #cf7f14 0 13%, transparent 15%), radial-gradient(circle at 66% 48%, #cf7f14 0 10%, transparent 12%), radial-gradient(circle at 44% 70%, #cf7f14 0 9%, transparent 11%), #ffd24d; }
+
+/* Album de la collection. */
+.album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.fromage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 9px 4px 8px; border: 0; border-radius: 17px; background: var(--creme); box-shadow: 0 2px 0 var(--trait), var(--ombre); }
+.fromage svg { width: 54px; height: 54px; }
+.nom-fromage { display: flex; align-items: center; min-height: 2.2em; font-size: 13.5px; font-weight: 600; line-height: 1.1; }
+.pastilles { display: flex; gap: 4px; }
+.pastilles i { width: 13px; height: 13px; border: 2px solid #dcc08f; border-radius: 50%; background: #f3e3c3; }
+.pastilles .gagnee { border-color: var(--encre); }
+.gagnee[data-region="vallon"] { background: #7ccb4f; }
+.gagnee[data-region="montagne"] { background: #f2f7ff; }
+.gagnee[data-region="mer"] { background: #35a9de; }
+.gagnee[data-region="volcan"] { background: #ff6a33; }
+.gagnee[data-region="lune"] { background: #8a6be0; }
+.inconnu { background: #efdcb6; color: var(--texte-doux); }
+.inconnu > svg, .fiche > .silhouette { filter: brightness(0) opacity(.28); }
+.complet { background: linear-gradient(#fff3b8, #ffd24d); box-shadow: 0 0 0 2px #e0a012, 0 3px 0 var(--miel-bord); }
+.fromage.alerte::after { content: '!'; position: absolute; top: 4px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: #e2353f; color: #fff; font-size: 15px; font-weight: 600; line-height: 22px; text-align: center; }
+.fiche { text-align: center; }
+.fiche > svg { width: 116px; height: 116px; }
+.fiche > p { font-size: 15.5px; }
+.fiche > .prime { margin: 12px 0; font-weight: 600; }
+.fiche .simple { width: 100%; }
+.etiquette { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 5px 10px 5px 6px; border-radius: 13px; background: #f3e3c3; color: var(--texte-doux); font-size: 14px; text-align: left; }
+.etiquette b { flex: 1; font-size: 15px; font-weight: 600; }
+.etiquette svg { width: 34px; height: 34px; border-radius: 50%; filter: grayscale(.85) opacity(.6); }
+.etiquette.gagnee { background: #ffe9a8; color: var(--encre); }
+.etiquette.gagnee svg { filter: none; }
 
 /* Panneau de la règle de région, dans le ciel. */
 .regle { position: absolute; left: calc(var(--puits) + 10px); top: 24px; display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 3px 12px 4px; border: 0; border-radius: 14px; background: #fff8eaf0; box-shadow: 0 2px 0 #b5763f, 0 4px 8px #3d190455; text-align: left; line-height: 1.2; font-size: 12.5px; white-space: nowrap; }

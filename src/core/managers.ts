@@ -138,16 +138,22 @@ export function activerCapacite(etat: Etat, cible: Cible): boolean {
   return true;
 }
 
-/** Fait passer le temps sur toutes les minuteries du jeu. */
-export function avancerMinuteries(etat: Etat, secondes: number): void {
-  const apres = (reste: number) => Math.max(0, reste - secondes);
+const apresAttente = (reste: number, secondes: number) => Math.max(0, reste - secondes);
+
+/** Fait passer le temps sur les capacités des managers de la région affichée. */
+export function avancerCapacites(etat: Etat, secondes: number): void {
   for (const cible of toutesLesCibles(etat)) {
     for (const recrue of etapeDe(etat, cible).recrues) {
-      recrue.effet = apres(recrue.effet);
-      recrue.recharge = apres(recrue.recharge);
+      recrue.effet = apresAttente(recrue.effet, secondes);
+      recrue.recharge = apresAttente(recrue.recharge, secondes);
     }
   }
-  etat.rechargeDoubler = apres(etat.rechargeDoubler);
-  etat.boost = apres(etat.boost);
-  etat.rechargeBoost = apres(etat.rechargeBoost);
+}
+
+/** Fait passer le temps sur toutes les minuteries du jeu. */
+export function avancerMinuteries(etat: Etat, secondes: number): void {
+  avancerCapacites(etat, secondes);
+  etat.rechargeDoubler = apresAttente(etat.rechargeDoubler, secondes);
+  etat.boost = apresAttente(etat.boost, secondes);
+  etat.rechargeBoost = apresAttente(etat.rechargeBoost, secondes);
 }

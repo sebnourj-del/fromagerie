@@ -1,4 +1,5 @@
 import { AMELIORATIONS, EFFETS_ETOILES, PRESTIGE, type ConfigAmelioration, type IdAmelioration } from '../config/prestige.ts';
+import { REGIONS, type ConfigRegion, type IdRegion } from '../config/regions.ts';
 import type { Etat } from './etat.ts';
 import { Decimal } from './nombres.ts';
 
@@ -8,13 +9,22 @@ export function configAmelioration(id: IdAmelioration): ConfigAmelioration {
   return AMELIORATIONS.find((a) => a.id === id)!;
 }
 
-/** Les étoiles dépensées comptent toujours dans le bonus. */
+export const configRegion = (id: IdRegion): ConfigRegion => REGIONS.find((r) => r.id === id)!;
+
+export const bonusParEtoile = (region: IdRegion): number => PRESTIGE.bonusParVente / configRegion(region).k;
+
+/** Les étoiles de la région comptent toujours dans son bonus, même dépensées. */
 export function bonusEtoiles(etat: Etat): Decimal {
-  return etat.etoiles.mul(PRESTIGE.bonusParEtoile).add(1);
+  return etat.etoiles.mul(bonusParEtoile(etat.region)).add(1);
+}
+
+/** Étoiles gagnées depuis toujours, toutes régions comprises. */
+export function etoilesTotales(etat: Etat): Decimal {
+  return Object.values(etat.ailleurs).reduce((total, partie) => total.add(partie.etoiles), etat.etoiles);
 }
 
 export function multiplicateurPermanent(etat: Etat): Decimal {
-  return bonusEtoiles(etat).mul(1 + EFFETS_ETOILES.ventes * etat.ameliorations.ventes);
+  return bonusEtoiles(etat).mul(configRegion(etat.region).multiplicateur).mul(1 + EFFETS_ETOILES.ventes * etat.ameliorations.ventes);
 }
 
 export const remisePrix = (etat: Etat): number => 1 + EFFETS_ETOILES.prix * etat.ameliorations.prix;
@@ -27,7 +37,7 @@ export function caisseDeDepart(niveau: number): Decimal {
   return niveau === 0 ? new Decimal(0) : Decimal.pow(facteur, niveau - 1).mul(base);
 }
 
-export const etoilesDisponibles = (etat: Etat): Decimal => etat.etoiles.sub(etat.etoilesDepensees);
+export const etoilesDisponibles = (etat: Etat): Decimal => etoilesTotales(etat).sub(etat.etoilesDepensees);
 
 /** Prix du niveau suivant, ou null au maximum. */
 export function coutAmelioration(etat: Etat, id: IdAmelioration): number | null {

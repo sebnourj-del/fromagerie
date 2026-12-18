@@ -1,6 +1,6 @@
 export type Objectif = { lingots: number; valeur: number } & (
   | { type: 'niveau'; cible: 'transport' | 'vente' | number }
-  | { type: 'ateliers' | 'gains' | 'recrutements' | 'capacites' | 'prestiges' }
+  | { type: 'ateliers' | 'gains' | 'recrutements' | 'capacites' | 'prestiges' | 'regions' }
 );
 
 export const OBJECTIFS_ACTIFS = 3;
@@ -33,6 +33,7 @@ export const OBJECTIFS: readonly Objectif[] = [
   { type: 'recrutements', valeur: 15, lingots: 10 },
   { type: 'niveau', cible: 2, valeur: 50, lingots: 12 },
   { type: 'prestiges', valeur: 1, lingots: 25 },
+  { type: 'regions', valeur: 2, lingots: 20 },
   { type: 'ateliers', valeur: 7, lingots: 12 },
   { type: 'capacites', valeur: 40, lingots: 10 },
   { type: 'niveau', cible: 0, valeur: 100, lingots: 12 },
@@ -48,6 +49,9 @@ export const OBJECTIFS: readonly Objectif[] = [
   { type: 'recrutements', valeur: 100, lingots: 15 },
   { type: 'ateliers', valeur: 16, lingots: 20 },
   { type: 'prestiges', valeur: 10, lingots: 40 },
+  { type: 'regions', valeur: 3, lingots: 30 },
+  { type: 'regions', valeur: 4, lingots: 40 },
+  { type: 'regions', valeur: 5, lingots: 50 },
 ];
 
 const SUITE = ['niveau', 'capacites', 'niveau', 'gains', 'niveau', 'recrutements', 'prestiges'] as const;

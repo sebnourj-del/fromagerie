@@ -1,10 +1,11 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
 import { AMELIORATIONS, type IdAmelioration } from '../config/prestige.ts';
+import type { IdRegion } from '../config/regions.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 4;
+export const VERSION = 5;
 
 /** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
 export interface Recrue {
@@ -47,15 +48,29 @@ export interface Transport extends Navette {
   etage: number;
 }
 
-/** Tout l'état du jeu : un seul objet, qui se convertit directement en JSON. */
-export interface Etat {
-  version: number;
+/** Ce qui appartient à une région : sa fromagerie et les étoiles qu'elle a rapportées. */
+export interface Partie {
   pieces: Decimal;
   gainsPartie: Decimal;
   ateliers: Atelier[];
   transport: Transport;
   quai: Decimal;
   vente: Navette;
+  /** Étoiles gagnées ici depuis toujours : elles fixent le bonus de la région. */
+  etoiles: Decimal;
+}
+
+/** Une région quittée, qui continue de produire sans être affichée. */
+export interface PartieAilleurs extends Partie {
+  /** Instant du départ, en millisecondes (0 = inconnu). */
+  depuis: number;
+}
+
+/** Tout l'état du jeu : un seul objet, qui se convertit directement en JSON. La région affichée est à plat. */
+export interface Etat extends Partie {
+  version: number;
+  region: IdRegion;
+  ailleurs: Partial<Record<IdRegion, PartieAilleurs>>;
   tempsJeu: number;
   /** Dernier instant calculé, en millisecondes (0 = inconnu). */
   derniereVisite: number;
@@ -71,8 +86,7 @@ export interface Etat {
   prochainObjectif: number;
   /** Recrutements depuis toujours, prestiges compris. */
   recrutementsTotal: number;
-  /** Étoiles gagnées depuis toujours (elles fixent le bonus), et celles déjà dépensées. */
-  etoiles: Decimal;
+  /** Étoiles déjà dépensées, toutes régions comprises. */
   etoilesDepensees: Decimal;
   prestiges: number;
   ameliorations: Record<IdAmelioration, number>;
@@ -109,16 +123,24 @@ export const nouveauPrestige = () => ({
   ameliorations: Object.fromEntries(AMELIORATIONS.map((a) => [a.id, 0])) as Record<IdAmelioration, number>,
 });
 
+/** Une fromagerie toute neuve. */
+export const nouvellePartie = (): Partie => ({
+  pieces: new Decimal(REGLES.piecesDepart),
+  gainsPartie: new Decimal(0),
+  ateliers: ATELIERS.filter((a) => a.coutDeblocage === 0).map(nouvelAtelier),
+  transport: { ...nouvelleNavette(), etage: 1 },
+  quai: new Decimal(0),
+  vente: nouvelleNavette(),
+  etoiles: new Decimal(0),
+});
+
 /** `maintenant` : heure en millisecondes, fournie par l'appelant pour garder ce code sans horloge. */
 export function nouvelEtat(maintenant = 0): Etat {
   return {
     version: VERSION,
-    pieces: new Decimal(REGLES.piecesDepart),
-    gainsPartie: new Decimal(0),
-    ateliers: ATELIERS.filter((a) => a.coutDeblocage === 0).map(nouvelAtelier),
-    transport: { ...nouvelleNavette(), etage: 1 },
-    quai: new Decimal(0),
-    vente: nouvelleNavette(),
+    region: 'vallon',
+    ailleurs: {},
+    ...nouvellePartie(),
     tempsJeu: 0,
     derniereVisite: maintenant,
     rechargeDoubler: 0,

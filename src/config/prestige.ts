@@ -1,9 +1,9 @@
-/** Étoiles du terroir gagnées à la vente : floor(k × sqrt(gains de la partie / seuil)). */
 export const PRESTIGE = {
-  k: 5,
-  seuil: 4e8,
-  /** Chaque étoile gagnée ajoute ce bonus aux revenus, même une fois dépensée. */
-  bonusParEtoile: 0.1,
+  /**
+   * Bonus de revenus apporté par les `k` étoiles d'une première vente, donc `bonusParVente / k` par étoile
+   * (+10 % au Vallon). Les régions lointaines donnent plus d'étoiles sans que leur rythme s'emballe.
+   */
+  bonusParVente: 0.5,
 };
 
 export type IdAmelioration = 'ventes' | 'prix' | 'equipe' | 'caisse' | 'horsLigne';

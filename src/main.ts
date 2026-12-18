@@ -3,6 +3,7 @@ import { HORS_LIGNE, REGLES } from './config/regles.ts';
 import { nouvelEtat, type Etat } from './core/etat.ts';
 import { payerAbsence, tempsEcoule } from './core/horsLigne.ts';
 import { formater } from './core/nombres.ts';
+import { oublierAbsences } from './core/regions.ts';
 import { tick } from './core/tick.ts';
 import { App } from './ui/app.ts';
 import { creerReglages } from './ui/reglages.ts';
@@ -23,7 +24,7 @@ function sauvegarder(): void {
 
 function remplacerEtat(nouveau: Etat): void {
   etat = nouveau;
-  etat.derniereVisite = Date.now(); // un import ne rapporte pas d'absence
+  oublierAbsences(etat, Date.now());
   sauvegarder();
   app.reconstruire();
 }

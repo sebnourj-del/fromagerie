@@ -1,5 +1,6 @@
 import { OBJECTIFS, objectifSansFin, type Objectif } from '../config/objectifs.ts';
 import type { Etat } from './etat.ts';
+import { regionsInstallees } from './regions.ts';
 
 export function objectif(numero: number): Objectif {
   return OBJECTIFS[numero] ?? objectifSansFin(numero - OBJECTIFS.length);
@@ -15,6 +16,7 @@ export function progres(etat: Etat, but: Objectif): number {
     case 'gains': return Math.min(but.valeur, etat.gainsPartie.toNumber());
     case 'recrutements': return etat.recrutementsTotal;
     case 'prestiges': return etat.prestiges;
+    case 'regions': return regionsInstallees(etat);
     case 'capacites': return etat.capacitesLancees;
   }
 }

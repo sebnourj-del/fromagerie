@@ -1,4 +1,6 @@
-import { boite, cylindre, degrade, ENCRE, forme, ligne, lueur, meule, ombre, ovale, reflet, rond, type Ctx, type Pate } from './dessin.ts';
+import type { IdRegion } from '../config/regions.ts';
+import { aplat, boite, cylindre, degrade, ENCRE, forme, ligne, lueur, meule, ombre, ovale, reflet, rond, trait, type Ctx, type Pate } from './dessin.ts';
+import { PAYSAGES, type Paysage } from './paysages.ts';
 
 /**
  * Décors fixes des rangées : dessinés une fois, puis gardés en mémoire.
@@ -33,16 +35,6 @@ const AMBIANCES: readonly Ambiance[] = [
 ];
 
 export const ambiance = (index: number): Ambiance => AMBIANCES[index % AMBIANCES.length]!;
-
-/** Segment de droite, la brique de base des planches et des poutres. */
-function trait(c: Ctx, couleur: string, epaisseur: number, x0: number, y0: number, x1: number, y1: number): void {
-  ligne(c, couleur, epaisseur, () => { c.moveTo(x0, y0); c.lineTo(x1, y1); });
-}
-
-function aplat(c: Ctx, couleur: string | CanvasGradient, x: number, y: number, l: number, h: number): void {
-  c.fillStyle = couleur;
-  c.fillRect(x, y, l, h);
-}
 
 // ---------- Puits du monte-charge ----------
 
@@ -82,44 +74,6 @@ function pignon(c: Ctx): void {
 
 // ---------- Surface ----------
 
-function nuage(c: Ctx, x: number, y: number, t: number): void {
-  forme(c, '#ffffffe6', () => {
-    for (const [dx, dy, r] of [[0, 0, 11], [14, -6, 15], [31, 0, 11]] as const) c.arc(x + dx * t, y + dy * t, r * t, 0, 7);
-  }, 0);
-}
-
-function montagne(c: Ctx, x: number, base: number, demi: number, h: number, couleur: string): void {
-  forme(c, degrade(c, base - h, base, couleur, '#b9dcec'), () => {
-    c.moveTo(x - demi, base);
-    c.lineTo(x, base - h);
-    c.lineTo(x + demi, base);
-  }, 0);
-  const p = 0.36;
-  forme(c, '#ffffff', () => {
-    c.moveTo(x, base - h);
-    c.lineTo(x + demi * p, base - h * (1 - p));
-    c.lineTo(x + demi * 0.16, base - h * 0.72);
-    c.lineTo(x, base - h * 0.58);
-    c.lineTo(x - demi * 0.18, base - h * 0.72);
-    c.lineTo(x - demi * p, base - h * (1 - p));
-  }, 0);
-}
-
-function sapin(c: Ctx, x: number, y: number, t: number): void {
-  boite(c, x - 2 * t, y - 6 * t, 4 * t, 7 * t, 1, '#8a5834', 0);
-  for (const [dy, demi] of [[-5, 12], [-14, 10], [-23, 7]] as const) {
-    forme(c, degrade(c, y + (dy - 15) * t, y + dy * t, '#58b267', '#2f8052'), () => {
-      c.moveTo(x - demi * t, y + dy * t);
-      c.lineTo(x, y + (dy - 15) * t);
-      c.lineTo(x + demi * t, y + dy * t);
-    }, 0);
-  }
-}
-
-function colline(c: Ctx, x: number, y: number, rx: number, ry: number, haut: string, bas: string): void {
-  forme(c, degrade(c, y - ry, y, haut, bas), () => c.ellipse(x, y, rx, ry, 0, Math.PI, 0), 0);
-}
-
 function etalDuMarche(c: Ctx, x: number, sol: number): void {
   ombre(c, x, sol + 2, 42);
   for (const dx of [-32, 28]) boite(c, x + dx, sol - 74, 5, 72, 1, '#c98a52', 1.8);
@@ -139,32 +93,21 @@ function etalDuMarche(c: Ctx, x: number, sol: number): void {
   }
 }
 
-function sousSol(c: Ctx, l: number, sol: number): void {
-  aplat(c, degrade(c, sol, HAUTEUR_SURFACE, '#b87c4c', '#8a5433'), 0, sol, l, HAUTEUR_SURFACE - sol);
+function sousSol(c: Ctx, l: number, sol: number, { terre, cailloux, route, bordure }: Paysage): void {
+  aplat(c, degrade(c, sol, HAUTEUR_SURFACE, ...terre), 0, sol, l, HAUTEUR_SURFACE - sol);
   for (let i = 0; i < 16; i++) {
-    ovale(c, PUITS + ((i * 67) % (l - PUITS)), sol + 24 + ((i * 43) % 138), 8 + (i % 3) * 4, 5 + (i % 2) * 2, i % 2 ? '#9c6540' : '#c98d5c');
+    ovale(c, PUITS + ((i * 67) % (l - PUITS)), sol + 24 + ((i * 43) % 138), 8 + (i % 3) * 4, 5 + (i % 2) * 2, cailloux[i % 2]!);
   }
-  // Route claire bordée d'herbe
-  aplat(c, degrade(c, sol - 4, sol + 11, '#f4dcae', '#d9b27c'), PUITS, sol - 4, l, 15);
-  for (let x = PUITS + 4; x < l; x += 9) ovale(c, x, sol + 11, 6, 3.6 + (x % 3), '#63b24a');
+  // Route claire, bordée d'herbe, de neige ou de sable
+  aplat(c, degrade(c, sol - 4, sol + 11, ...route), PUITS, sol - 4, l, 15);
+  for (let x = PUITS + 4; x < l; x += 9) ovale(c, x, sol + 11, 6, 3.6 + (x % 3), bordure);
 }
 
-export function decorSurface(c: Ctx, l: number): void {
+export function decorSurface(c: Ctx, l: number, region: IdRegion): void {
   const sol = SOL_SURFACE;
-  aplat(c, degrade(c, 0, sol, '#5cc4f5', '#e6f8ff'), 0, 0, l, sol);
-  lueur(c, l - 46, 42, 70, 'rgba(255,240,170,.95)');
-  rond(c, l - 46, 42, 15, '#fff0a0', 0);
-  montagne(c, 112, 140, 70, 70, '#92c1de');
-  montagne(c, 292, 140, 84, 80, '#92c1de');
-  montagne(c, 196, 140, 92, 104, '#7fb2d6');
-  nuage(c, 112, 52, 0.8);
-  nuage(c, l - 122, 66, 0.6);
-  colline(c, 130, sol, 130, 52, '#a9e077', '#7fc95a');
-  colline(c, l - 30, sol, 150, 62, '#97d769', '#6cbc4f');
-  for (const [x, y, t] of [[98, 130, 0.9], [118, 126, 0.7], [l - 148, 133, 0.8], [l - 130, 128, 1], [l - 112, 125, 0.7]] as const) sapin(c, x, y, t);
-  colline(c, l / 2 + 10, sol + 4, 160, 32, '#8ed25f', '#5fb046');
-  for (let i = 0; i < 9; i++) rond(c, PUITS + 18 + ((i * 53) % (l - 190)), 152 + ((i * 7) % 10), 1.9, ['#fff', '#ffe14d', '#ff9fb0'][i % 3]!, 0);
-  sousSol(c, l, sol);
+  const paysage = PAYSAGES[region];
+  paysage.fond(c, l, sol);
+  sousSol(c, l, sol, paysage);
   etalDuMarche(c, l - 48, sol);
   decorPuits(c, 66, HAUTEUR_SURFACE);
   pignon(c);
@@ -178,15 +121,13 @@ function etagere(c: Ctx, x: number, y: number, pate: Pate): void {
   for (const dx of [12, 33, 54]) meule(c, x + dx, y, 20, 14, pate);
 }
 
-function fenetre(c: Ctx, x: number, y: number): void {
+function fenetre(c: Ctx, x: number, y: number, { vue }: Paysage): void {
   boite(c, x, y, 44, 34, 6, '#a5673a');
   c.save();
   c.beginPath();
   c.roundRect(x + 4, y + 4, 36, 26, 3);
   c.clip();
-  aplat(c, degrade(c, y, y + 30, '#7fd2f7', '#e2f7ff'), x, y, 44, 34);
-  ovale(c, x + 14, y + 33, 18, 12, '#8ed25f');
-  ovale(c, x + 36, y + 34, 16, 10, '#6cbc4f');
+  vue(c, x, y);
   c.restore();
   aplat(c, '#a5673a', x + 20.5, y + 3, 3, 28);
   aplat(c, '#a5673a', x + 3, y + 15, 38, 3);
@@ -201,20 +142,6 @@ function casseroles(c: Ctx, x: number, y: number): void {
     rond(c, cx, y + 11 + r, r, cylindre(c, cx - r, cx + r, '#ffc08a', '#e07f45', '#b3552a'), 1.6);
     reflet(c, cx - r * 0.35, y + 9 + r * 0.8, r * 0.22, r * 0.35);
   }
-}
-
-function tableau(c: Ctx, x: number, y: number): void {
-  boite(c, x, y, 46, 33, 4, degrade(c, y, y + 33, '#ffd772', '#d99a2b'));
-  boite(c, x + 5, y + 5, 36, 23, 2, '#fff4dd', 1.4);
-  forme(c, '#ffc233', () => {
-    c.moveTo(x + 11, y + 24);
-    c.lineTo(x + 11, y + 18);
-    c.lineTo(x + 33, y + 9);
-    c.lineTo(x + 36, y + 15);
-    c.lineTo(x + 36, y + 24);
-    c.closePath();
-  }, 1.6);
-  for (const [dx, dy] of [[18, 20], [27, 17], [31, 21]] as const) rond(c, x + dx, y + dy, 1.7, '#d98714', 0);
 }
 
 function herbes(c: Ctx, x: number, y: number): void {
@@ -262,7 +189,9 @@ function lanterne(c: Ctx, x: number): void {
   forme(c, '#c9743c', () => { c.moveTo(x - 9, 21); c.lineTo(x, 13); c.lineTo(x + 9, 21); c.closePath(); }, 1.6);
 }
 
-const OBJETS_MURAUX = [fenetre, casseroles, tableau, herbes] as const;
+/** Un objet différent par étage, dont un propre à la région. */
+const OBJETS_MURAUX: readonly ((c: Ctx, x: number, y: number, paysage: Paysage) => void)[] =
+  [fenetre, casseroles, (c, x, y, { objet }) => objet(c, x, y), herbes];
 
 // ---------- Étages ----------
 
@@ -275,20 +204,22 @@ function murs(c: Ctx, l: number, { mur, boiserie }: Ambiance): void {
 }
 
 /** Plancher vu légèrement de dessus, puis le panneau de bois qui porte les boutons. */
-function plancher(c: Ctx, l: number): void {
+function plancher(c: Ctx, l: number, panneau: [string, string]): void {
   aplat(c, degrade(c, SOL_ETAGE - 7, SOL_ETAGE + 6, '#c98a52', '#e9b57c'), PUITS, SOL_ETAGE - 7, l, 13);
-  aplat(c, degrade(c, SOL_ETAGE + 6, HAUTEUR_ETAGE, '#7c4a2b', '#5a331d'), PUITS, SOL_ETAGE + 6, l, HAUTEUR_ETAGE);
+  aplat(c, degrade(c, SOL_ETAGE + 6, HAUTEUR_ETAGE, ...panneau), PUITS, SOL_ETAGE + 6, l, HAUTEUR_ETAGE);
   aplat(c, '#3d1904aa', PUITS, SOL_ETAGE + 5, l, 2);
   for (const y of [132, 154]) aplat(c, '#3d190433', PUITS, y, l, 1.5);
 }
 
-export function decorEtage(c: Ctx, l: number, index: number): void {
+export function decorEtage(c: Ctx, l: number, index: number, region: IdRegion): void {
   const a = ambiance(index);
+  const paysage = PAYSAGES[region];
   murs(c, l, a);
+  aplat(c, paysage.voile, PUITS, 0, l, SOL_ETAGE);
   lanterne(c, l - 92);
-  OBJETS_MURAUX[index % OBJETS_MURAUX.length]!(c, PUITS + 26, 42);
+  OBJETS_MURAUX[index % OBJETS_MURAUX.length]!(c, PUITS + 26, 42, paysage);
   etagere(c, l - 72, 50, a);
-  plancher(c, l);
+  plancher(c, l, paysage.panneau);
   if (l >= LARGEUR_CONFORT) (index % 2 ? tonneau : bidon)(c, l - 24, SOL_ETAGE + 1);
   // Poutre du plafond et son ombre portée
   aplat(c, degrade(c, 9, 20, '#3d190455', '#3d190400'), PUITS, 9, l, 11);

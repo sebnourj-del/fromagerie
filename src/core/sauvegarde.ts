@@ -1,8 +1,9 @@
 import { ATELIERS } from '../config/ateliers.ts';
 import { AMELIORATIONS } from '../config/prestige.ts';
 import { OBJECTIFS_ACTIFS } from '../config/objectifs.ts';
+import { REGIONS, type IdRegion } from '../config/regions.ts';
 import type { Metier } from '../config/managers.ts';
-import { nouveauPrestige, nouveauxBonus, VERSION, type Etape, type Etat, type Navette, type Phase, type Recrue } from './etat.ts';
+import { nouveauPrestige, nouveauxBonus, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
 import { configManager } from './managers.ts';
 import { Decimal } from './nombres.ts';
 
@@ -14,7 +15,20 @@ export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
   /** v2 → v3 : lingots, boosts et objectifs partent de zéro. */
   2: (brut) => ({ ...brut, ...nouveauxBonus() }),
   3: versPrestige,
+  4: versRegions,
 };
+
+/** Place de l'objectif « deuxième région », inséré dans la liste en v5. */
+const OBJECTIF_INSERE = 26;
+
+/** v4 → v5 : la fromagerie est au Vallon, et les objectifs d'après l'insertion reculent d'une place. */
+function versRegions(brut: Brut): Brut {
+  const decaler = (n: unknown) => (typeof n === 'number' && n >= OBJECTIF_INSERE ? n + 1 : n);
+  return {
+    ...brut, region: 'vallon', ailleurs: {}, prochainObjectif: decaler(brut.prochainObjectif),
+    objectifs: Array.isArray(brut.objectifs) ? brut.objectifs.map(decaler) : brut.objectifs,
+  };
+}
 
 /** v3 → v4 : aucune étoile, mais les recrutements déjà faits comptent. */
 function versPrestige(brut: Brut): Brut {
@@ -124,6 +138,39 @@ function ateliers(v: unknown): Etat['ateliers'] {
   });
 }
 
+/** La fromagerie d'une région. */
+function partie(brut: Brut): Partie {
+  const ouverts = ateliers(brut.ateliers);
+  const etage = entier(objet(brut.transport).etage, 1);
+  if (etage > ouverts.length) throw new Error('Étage invalide');
+  return {
+    pieces: grandNombre(brut.pieces),
+    gainsPartie: grandNombre(brut.gainsPartie),
+    ateliers: ouverts,
+    transport: { ...navette(brut.transport, 'transport'), etage },
+    quai: grandNombre(brut.quai),
+    vente: navette(brut.vente, 'vente'),
+    etoiles: grandNombre(brut.etoiles),
+  };
+}
+
+function idRegion(v: unknown): IdRegion {
+  const region = REGIONS.find((r) => r.id === v);
+  if (!region) throw new Error('Région inconnue');
+  return region.id;
+}
+
+function ailleurs(v: unknown, affichee: IdRegion): Etat['ailleurs'] {
+  const parties: Etat['ailleurs'] = {};
+  for (const [cle, valeur] of Object.entries(objet(v))) {
+    const id = idRegion(cle);
+    if (id === affichee) throw new Error('Région en double');
+    const brut = objet(valeur);
+    parties[id] = { ...partie(brut), depuis: nombre(brut.depuis, 0) };
+  }
+  return parties;
+}
+
 function migrer(brut: Brut): Brut {
   let version = nombre(brut.version, 1);
   if (version > VERSION) throw new Error('Sauvegarde plus récente que le jeu');
@@ -139,18 +186,13 @@ function migrer(brut: Brut): Brut {
 /** Relit une sauvegarde et la vérifie champ par champ. Lève une erreur si elle est abîmée. */
 export function deserialiser(texte: string): Etat {
   const brut = migrer(objet(JSON.parse(texte)));
-  const ouverts = ateliers(brut.ateliers);
-  const etage = entier(objet(brut.transport).etage, 1);
-  if (etage > ouverts.length) throw new Error('Étage invalide');
+  const region = idRegion(brut.region);
   const prochainObjectif = entier(brut.prochainObjectif, OBJECTIFS_ACTIFS);
   return {
     version: VERSION,
-    pieces: grandNombre(brut.pieces),
-    gainsPartie: grandNombre(brut.gainsPartie),
-    ateliers: ouverts,
-    transport: { ...navette(brut.transport, 'transport'), etage },
-    quai: grandNombre(brut.quai),
-    vente: navette(brut.vente, 'vente'),
+    region,
+    ailleurs: ailleurs(brut.ailleurs, region),
+    ...partie(brut),
     tempsJeu: nombre(brut.tempsJeu, 0),
     derniereVisite: nombre(brut.derniereVisite, 0),
     rechargeDoubler: nombre(brut.rechargeDoubler, 0),
@@ -161,7 +203,6 @@ export function deserialiser(texte: string): Etat {
     objectifs: objectifs(brut.objectifs, prochainObjectif),
     prochainObjectif,
     recrutementsTotal: entier(brut.recrutementsTotal, 0),
-    etoiles: grandNombre(brut.etoiles),
     etoilesDepensees: grandNombre(brut.etoilesDepensees),
     prestiges: entier(brut.prestiges, 0),
     ameliorations: ameliorations(brut.ameliorations),

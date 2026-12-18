@@ -54,6 +54,17 @@ export function ligne(c: Ctx, couleur: string, epaisseur: number, tracer: () => 
   c.stroke();
 }
 
+/** Segment de droite, la brique de base des planches et des poutres. */
+export function trait(c: Ctx, couleur: string, epaisseur: number, x0: number, y0: number, x1: number, y1: number): void {
+  ligne(c, couleur, epaisseur, () => { c.moveTo(x0, y0); c.lineTo(x1, y1); });
+}
+
+/** Rectangle plein, sans contour. */
+export function aplat(c: Ctx, couleur: Couleur, x: number, y: number, l: number, h: number): void {
+  c.fillStyle = couleur;
+  c.fillRect(x, y, l, h);
+}
+
 /** Halo de lumière douce. */
 export function lueur(c: Ctx, x: number, y: number, r: number, teinte: string): void {
   const g = c.createRadialGradient(x, y, 0, x, y, r);

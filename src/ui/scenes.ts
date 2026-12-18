@@ -1,3 +1,4 @@
+import type { IdRegion } from '../config/regions.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { capacite } from '../core/formules.ts';
 import type { Etape, Etat } from '../core/etat.ts';
@@ -158,12 +159,14 @@ export class Scene {
   readonly canvas = document.createElement('canvas');
   private readonly decor = document.createElement('canvas');
   private readonly index: number;
+  private readonly region: IdRegion;
   private largeur = 0;
   private echelle = 1;
 
   /** `index` : -1 pour la surface, sinon le numéro de l'atelier. */
-  constructor(index: number) {
+  constructor(index: number, region: IdRegion) {
     this.index = index;
+    this.region = region;
     this.canvas.setAttribute('aria-hidden', 'true');
   }
 
@@ -182,8 +185,8 @@ export class Scene {
     }
     const c = this.decor.getContext('2d')!;
     c.setTransform(echelle, 0, 0, echelle, 0, 0);
-    if (this.index < 0) decorSurface(c, largeur);
-    else decorEtage(c, largeur, this.index);
+    if (this.index < 0) decorSurface(c, largeur, this.region);
+    else decorEtage(c, largeur, this.index, this.region);
   }
 
   dessiner(etat: Etat, largeur: number, temps: number, envols: Envol[]): void {

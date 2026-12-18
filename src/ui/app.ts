@@ -7,8 +7,10 @@ import { debits, productionAtelier, type Debits, type NomEtape } from '../core/f
 import { effets, metierDe } from '../core/managers.ts';
 import { formater, formaterDuree, formaterPrix, Decimal } from '../core/nombres.ts';
 import { bonusDuPalier, paliersFranchis, prochainPalier } from '../core/paliers.ts';
+import { carteOuverte } from '../core/regions.ts';
 import type { Evenement } from '../core/tick.ts';
 import { EcranBoutique } from './boutique.ts';
+import { EcranCarte, EMBLEMES } from './carte.ts';
 import {
   activer, bouton, CIBLE, creer, creerBarre, CUVE, ecrire, ENGRENAGE, ETOILE, icone, LINGOT, PANIER, PIECE, SOURIS,
 } from './dom.ts';
@@ -61,6 +63,10 @@ export class App {
   private readonly objectifs: EcranObjectifs;
   private readonly boutique: EcranBoutique;
   private readonly prestige: EcranPrestige;
+  private readonly carte: EcranCarte;
+  private readonly piece = icone(PIECE);
+  /** Remplace la pièce du bandeau dès que la carte est ouverte. */
+  private readonly boutonCarte = bouton('bouton-carte', () => this.ouvrirOnglet(this.carte.page));
   private readonly lingots = creer('span');
   private readonly boost = creer('span', 'pastille');
   /** Onglet → sa page, et quand y montrer un « ! ». */
@@ -91,16 +97,18 @@ export class App {
     this.objectifs = new EcranObjectifs(communs);
     this.prestige = new EcranPrestige({ ...communs, apresVente: () => this.apresVente() });
     this.boutique = new EcranBoutique({ ...communs, voirManagers: () => this.ouvrirOnglet(this.managers.page) });
+    this.carte = new EcranCarte({ ...communs, apresVoyage: () => this.montrerRegion() });
+    this.boutonCarte.setAttribute('aria-label', 'Carte des régions');
     this.message.setAttribute('role', 'status');
     this.message.popover = 'manual';
     this.production.append(this.chaine, this.creerQuantites());
     racine.append(
       this.creerHaut(), this.creerDebits(), this.production, this.managers.page, this.objectifs.page,
-      this.prestige.page, this.boutique.page,
+      this.prestige.page, this.boutique.page, this.carte.page,
       this.creerOnglets(), this.message,
     );
     this.reconstruire();
-    this.ouvrirOnglet(this.production);
+    this.ouvrirOnglet(carteOuverte(liens.lireEtat()) ? this.carte.page : this.production);
   }
 
   // ---------- Construction ----------
@@ -111,7 +119,7 @@ export class App {
     const bourse = bouton('bourse', () => this.ouvrirOnglet(this.boutique.page), icone(LINGOT), this.lingots);
     bourse.setAttribute('aria-label', 'Lingots, ouvrir la boutique');
     const ligne = creer('div', 'ligne-revenu', this.revenu, this.boost);
-    return creer('header', 'haut', icone(PIECE), creer('div', 'sommes', this.pieces, ligne), bourse, reglages);
+    return creer('header', 'haut', this.piece, this.boutonCarte, creer('div', 'sommes', this.pieces, ligne), bourse, reglages);
   }
 
   private creerDebits(): HTMLElement {
@@ -140,11 +148,13 @@ export class App {
   }
 
   private ouvrirOnglet(page: HTMLElement): void {
+    this.carte.page.hidden = page !== this.carte.page;
     for (const onglet of this.onglets) {
       onglet.page.hidden = onglet.page !== page;
       onglet.bouton.setAttribute('aria-pressed', String(onglet.page === page));
     }
     this.actualiser();
+    if (page === this.carte.page) this.carte.centrer();
   }
 
   private creerQuantites(): HTMLElement {
@@ -163,13 +173,14 @@ export class App {
     return barre;
   }
 
-  /** Recrée la chaîne : au départ, après un import, et quand un atelier s'ouvre. */
+  /** Recrée la chaîne : au départ, après un import ou un voyage, et quand un atelier s'ouvre. */
   reconstruire(): void {
     const etat = this.liens.lireEtat();
     this.observateur.disconnect();
     this.rangees = [];
     this.miseAJour = [];
     this.nombreAteliers = etat.ateliers.length;
+    this.boutonCarte.replaceChildren(icone(EMBLEMES[etat.region]));
     const elements = [this.creerSurface()];
     etat.ateliers.forEach((_, i) => elements.push(this.creerAtelier(i)));
     elements.push(this.creerProchain(etat));
@@ -180,7 +191,7 @@ export class App {
   }
 
   private creerRangee(classe: string, index: number, cibleTouchee: Cible, contenu: HTMLElement): HTMLElement {
-    const scene = new Scene(index);
+    const scene = new Scene(index, this.liens.lireEtat().region);
     scene.canvas.addEventListener('click', (e) =>
       toucher(this.liens.lireEtat(), e.offsetX < PUITS ? 'transport' : cibleTouchee));
     const racine = creer('section', classe, scene.canvas, contenu);
@@ -277,12 +288,19 @@ export class App {
     this.actualiser();
   }
 
-  private apresVente(): void {
+  /** Après une vente ou un voyage : montre la fromagerie depuis le haut. */
+  private montrerRegion(): void {
     this.envols = [];
     this.liens.sauver();
     this.reconstruire();
     this.ouvrirOnglet(this.production);
     this.chaine.scrollTop = 0;
+  }
+
+  /** La première vente ouvre la carte. */
+  private apresVente(): void {
+    this.montrerRegion();
+    if (this.liens.lireEtat().prestiges === 1) this.ouvrirOnglet(this.carte.page);
   }
 
   private ouvrirAtelier(): void {
@@ -331,6 +349,11 @@ export class App {
     this.objectifs.actualiser(etat);
     this.boutique.actualiser(etat);
     this.prestige.actualiser(etat);
+    this.carte.actualiser(etat);
+    const carte = carteOuverte(etat);
+    this.piece.toggleAttribute('hidden', carte);
+    this.boutonCarte.hidden = !carte;
+    this.boutonCarte.classList.toggle('alerte', carte && this.carte.alerte(etat));
     for (const [nom, { racine, valeur }] of this.cases) {
       ecrire(valeur, `${formater(d[nom])}/s`);
       racine.classList.toggle('goulot', d.goulot === nom);

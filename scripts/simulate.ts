@@ -1,30 +1,33 @@
 /**
- * Joue tout seul pendant dix prestiges avec une stratégie simple : un manager par étape dès que
+ * Joue tout seul pendant dix prestiges au Vallon, puis quelques-uns dans chaque région, avec une stratégie simple : un manager par étape dès que
  * possible, puis améliorer le goulot au meilleur rapport gain / prix, et vendre quand les étoiles doublent.
  * Usage : npm run simulate -- [nombre de prestiges]
  */
 import { ATELIERS } from '../src/config/ateliers.ts';
 import { AMELIORATIONS } from '../src/config/prestige.ts';
+import { REGIONS, type ConfigRegion } from '../src/config/regions.ts';
 import { acheter, debloquerAtelier, toucher } from '../src/core/actions.ts';
 import { acheterBoost, prendreBoostGratuit } from '../src/core/boosts.ts';
 import { etapeDe, nouvelEtat, toutesLesCibles, type Cible } from '../src/core/etat.ts';
 import { acheterAmelioration, coutAmelioration } from '../src/core/etoiles.ts';
 import { coutCumule, debits, productionAtelier } from '../src/core/formules.ts';
 import { activerCapacite, candidats, coutRecrue, effets, estAutomatique, recruter } from '../src/core/managers.ts';
-import { formater } from '../src/core/nombres.ts';
+import { Decimal, formater } from '../src/core/nombres.ts';
 import { recupererObjectif } from '../src/core/objectifs.ts';
 import { prochainPalier } from '../src/core/paliers.ts';
 import { etoilesPossibles, vendreFromagerie } from '../src/core/prestige.ts';
+import { voyager } from '../src/core/regions.ts';
 import { tick } from '../src/core/tick.ts';
 
 const PRESTIGES = Number(process.argv[2] ?? 10);
 /** Le joueur simulé agit deux fois par seconde. */
 const PAS = 0.5;
+const PRESTIGES_PAR_REGION = 5;
 const LIMITE_S = 4 * 3600;
 /** Une recrue de plus est achetée quand elle coûte moins que ce nombre de secondes de revenu. */
 const SECONDES_POUR_RECRUE = 30;
 
-const etat = nouvelEtat();
+let etat = nouvelEtat();
 let debutPartie = 0;
 let dernierAchat = 0;
 let plusLongueAttente = 0;
@@ -120,25 +123,41 @@ function jouerUnePartie(): boolean {
     agir();
     tick(etat, PAS);
     acheterTantQuePossible();
-    const possibles = etoilesPossibles(etat.gainsPartie);
+    const possibles = etoilesPossibles(etat);
     if (possibles.gt(0) && possibles.gte(etat.etoiles)) return true;
   }
   return false;
 }
 
-console.log('Première partie');
-for (let n = 1; n <= PRESTIGES; n++) {
-  const fini = jouerUnePartie();
-  const bilan = `${minutes(tempsPartie()).padStart(9)}, ${String(etat.ateliers.length).padStart(2)} ateliers, gains ${formater(etat.gainsPartie).padStart(8)}, `
-    + `attente max ${minutes(plusLongueAttente)} (vers ${minutes(momentAttente)})`;
-  const niveaux = `niveaux ${etat.ateliers.map((a) => a.niveau).join('/')} T${etat.transport.niveau} V${etat.vente.niveau}`;
-  if (!fini) {
-    console.log(`\nArrêt : pas de prestige ${n} après ${minutes(LIMITE_S)}. ${bilan}\n${niveaux}`);
-    break;
+/** Joue `nombre` prestiges dans la région en cours et les affiche. */
+function jouerPrestiges(nombre: number): void {
+  for (let n = 1; n <= nombre; n++) {
+    const fini = jouerUnePartie();
+    const bilan = `${minutes(tempsPartie()).padStart(9)}, ${String(etat.ateliers.length).padStart(2)} ateliers, gains ${formater(etat.gainsPartie).padStart(8)}, `
+      + `attente max ${minutes(plusLongueAttente)} (vers ${minutes(momentAttente)})`;
+    if (!fini) {
+      console.log(`Arrêt : pas de prestige ${n} après ${minutes(LIMITE_S)}. ${bilan}`);
+      return;
+    }
+    const gagnees = vendreFromagerie(etat);
+    console.log(`Prestige ${String(n).padStart(2)} : ${bilan}, +${formater(gagnees)} étoiles (ici ${formater(etat.etoiles)})`);
+    depenserEtoiles();
   }
-  const gagnees = vendreFromagerie(etat);
-  console.log(`${n === 1 ? `  ${niveaux}\n\n` : ''}Prestige ${String(n).padStart(2)} : ${bilan}, +${formater(gagnees)} étoiles (total ${formater(etat.etoiles)})`);
-  depenserEtoiles();
 }
+
+/** Arrive dans une région dès qu'elle s'ouvre, avec les étoiles du Vallon déjà dépensées. */
+function essayerRegion({ id, nom, etoilesRequises, multiplicateur }: ConfigRegion): void {
+  etat = nouvelEtat();
+  etat.prestiges = 1;
+  etat.etoiles = new Decimal(etoilesRequises);
+  depenserEtoiles();
+  voyager(etat, id, 0);
+  console.log(`\n${nom} (×${multiplicateur}), dès ${etoilesRequises} étoiles`);
+  jouerPrestiges(PRESTIGES_PAR_REGION);
+}
+
+console.log(`${REGIONS[0]!.nom}, première partie`);
+jouerPrestiges(PRESTIGES);
 console.log(`\nTemps de jeu total : ${(etat.tempsJeu / 3600).toFixed(1)} h, ${lingotsGagnes} lingots gagnés`);
 console.log(`Améliorations : ${AMELIORATIONS.map((a) => `${a.nom} ${etat.ameliorations[a.id]}`).join(', ')}`);
+REGIONS.slice(1).forEach(essayerRegion);

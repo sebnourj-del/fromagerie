@@ -1,6 +1,7 @@
-import { AMELIORATIONS, EFFETS_ETOILES, PRESTIGE, type ConfigAmelioration, type IdAmelioration } from '../config/prestige.ts';
+import { AMELIORATIONS, EFFETS_ETOILES, type ConfigAmelioration, type IdAmelioration } from '../config/prestige.ts';
 import type { Etat } from '../core/etat.ts';
-import { acheterAmelioration, caisseDeDepart, coutAmelioration, etoilesDisponibles } from '../core/etoiles.ts';
+import type { IdRegion } from '../config/regions.ts';
+import { acheterAmelioration, bonusParEtoile, caisseDeDepart, configRegion, coutAmelioration, etoilesDisponibles } from '../core/etoiles.ts';
 import { Decimal, formater, formaterPrix } from '../core/nombres.ts';
 import { etoilesPossibles, gainsPourEtoiles, vendreFromagerie } from '../core/prestige.ts';
 import {
@@ -20,7 +21,7 @@ const IMAGES: Record<IdAmelioration, string> = {
 };
 
 const pluriel = (n: Decimal) => `${formater(n)} étoile${n.gt(1) ? 's' : ''}`;
-const bonus = (etoiles: Decimal) => `+${formater(etoiles.mul(PRESTIGE.bonusParEtoile * 100))} %`;
+const bonus = (etoiles: Decimal, region: IdRegion) => `+${formater(etoiles.mul(bonusParEtoile(region) * 100))} %`;
 
 function texteEffet(id: IdAmelioration, niveau: number): string {
   switch (id) {
@@ -93,15 +94,16 @@ export class EcranPrestige {
   /** Montre ce qu'on gagne, garde et perd avant de confirmer. */
   private demander(): void {
     const etat = this.liens.lireEtat();
-    const gagnees = etoilesPossibles(etat.gainsPartie);
+    const gagnees = etoilesPossibles(etat);
     if (gagnees.lte(0)) return;
     const liste = (...lignes: string[]) => creer('ul', '', ...lignes.map((l) => creer('li', '', l)));
     this.contenu.replaceChildren(
       creer('h2', '', 'Vendre la fromagerie ?'),
       creer('h3', 'gagne', 'Tu gagnes'),
-      liste(`${pluriel(gagnees)} du terroir`, `Revenus ${bonus(etat.etoiles)} → ${bonus(etat.etoiles.add(gagnees))}, pour toujours`),
+      liste(`${pluriel(gagnees)} du terroir`, `Revenus d’ici ${bonus(etat.etoiles, etat.region)} → ${bonus(etat.etoiles.add(gagnees), etat.region)}, pour toujours`),
       creer('h3', '', 'Tu gardes'),
-      liste('Tes étoiles et leurs améliorations', 'Tes lingots, tes boosts et tes objectifs'),
+      liste('Tes étoiles et leurs améliorations', 'Tes lingots, tes boosts et tes objectifs',
+        ...(Object.keys(etat.ailleurs).length > 0 ? ['Tes fromageries des autres régions'] : [])),
       creer('h3', 'perdu', 'Tu perds'),
       liste(`Tes ${formater(etat.pieces)} pièces`, 'Tous les niveaux et les ateliers ouverts', 'Tous les managers, même payés en lingots'),
       creer('div', 'choix',
@@ -124,7 +126,7 @@ export class EcranPrestige {
 
   /** Vrai quand vendre doublerait les étoiles, ou qu'une amélioration est abordable. */
   alerte(etat: Etat): boolean {
-    const possibles = etoilesPossibles(etat.gainsPartie);
+    const possibles = etoilesPossibles(etat);
     const reserve = etoilesDisponibles(etat);
     return (possibles.gt(0) && possibles.gte(etat.etoiles))
       || AMELIORATIONS.some(({ id }) => reserve.gte(coutAmelioration(etat, id) ?? Infinity));
@@ -132,15 +134,17 @@ export class EcranPrestige {
 
   actualiser(etat: Etat): void {
     if (this.page.hidden) return;
-    const possibles = etoilesPossibles(etat.gainsPartie);
+    const { region } = etat;
+    const { k, nom } = configRegion(region);
+    const possibles = etoilesPossibles(etat);
     const pret = possibles.gt(0);
-    const but = gainsPourEtoiles(pret ? possibles.add(1) : new Decimal(PRESTIGE.k));
-    const depart = pret ? gainsPourEtoiles(possibles) : new Decimal(0);
-    ecrire(this.total, `${pluriel(etat.etoiles)} du terroir`);
-    ecrire(this.bonusActuel, `Revenus ${bonus(etat.etoiles)}. Une étoile dépensée garde son bonus.`);
+    const but = gainsPourEtoiles(pret ? possibles.add(1) : new Decimal(k), region);
+    const depart = pret ? gainsPourEtoiles(possibles, region) : new Decimal(0);
+    ecrire(this.total, `${nom} : ${pluriel(etat.etoiles)}`);
+    ecrire(this.bonusActuel, `Revenus d’ici ${bonus(etat.etoiles, region)}. Une étoile dépensée garde son bonus.`);
     ecrire(this.offre, pret ? `Vends maintenant : +${pluriel(possibles)}` : 'Vends ta fromagerie contre des étoiles');
     this.barre.remplir(etat.gainsPartie.sub(depart).div(but.sub(depart)).toNumber());
-    ecrire(this.suite, `${pret ? 'Étoile suivante' : `${PRESTIGE.k} étoiles`} à ${formaterPrix(but)} gagnés (${formater(etat.gainsPartie)})`);
+    ecrire(this.suite, `${pret ? 'Étoile suivante' : pluriel(new Decimal(k))} à ${formaterPrix(but)} gagnés (${formater(etat.gainsPartie)})`);
     activer(this.vendre, pret);
     ecrire(this.reserve, `À dépenser : ${pluriel(etoilesDisponibles(etat))}`);
     for (const maj of this.articles) maj(etat);

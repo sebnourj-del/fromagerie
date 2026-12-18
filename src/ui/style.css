@@ -153,6 +153,37 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .candidat .achat { min-width: 96px; padding: 4px 5px; }
 .simple:disabled { opacity: .6; cursor: default; }
 
+/* --- Carte des régions --- */
+.bouton-carte { position: relative; flex: none; width: 48px; height: 48px; padding: 0; border: 3px solid var(--creme); border-radius: 50%; background: none; box-shadow: 0 3px 0 #d99a2b; }
+.haut .bouton-carte svg { width: 42px; height: 42px; border-radius: 50%; display: block; }
+.bouton-carte.alerte::after { content: "!"; position: absolute; top: -6px; right: -7px; width: 19px; line-height: 19px; border-radius: 50%; background: var(--rouge); box-shadow: 0 0 0 2px var(--creme); color: #fff; font-weight: 700; font-size: 13px; }
+.page.atlas { padding: 0; background: #6cbc4f; }
+.monde { position: relative; aspect-ratio: 384 / 640; }
+.monde > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.region { position: absolute; display: flex; align-items: center; padding: 0; border: 0; background: none; text-align: left; transform: translateY(-50%); transition: scale .12s; }
+.region:active { scale: .96; }
+.region[data-region="vallon"] { top: 87.5%; left: 5%; }
+.region[data-region="montagne"] { top: 70%; right: 5%; }
+.region[data-region="mer"] { top: 51.5%; left: 5%; }
+.region[data-region="volcan"] { top: 32%; right: 5%; }
+.region[data-region="lune"] { top: 12.5%; left: 5%; }
+.region[data-region="montagne"], .region[data-region="volcan"] { flex-direction: row-reverse; text-align: right; }
+.medaille { position: relative; z-index: 1; flex: none; width: 80px; height: 80px; border: 5px solid var(--creme); border-radius: 50%; overflow: hidden; box-shadow: 0 4px 0 #b5763f, 0 8px 14px #2a140a66; }
+.medaille svg { display: block; width: 100%; height: 100%; }
+.medaille .cadenas { position: absolute; inset: 17px; width: 36px; height: 36px; filter: none; }
+.region:not([data-statut="fermee"]) .cadenas { display: none; }
+.region[data-statut="fermee"] .medaille svg:first-child { filter: grayscale(.85) brightness(.6); }
+.region[data-statut="ici"] .medaille { border-color: #ffc53d; }
+.region[data-statut="nouvelle"] .medaille { border-color: #7fd14a; animation: appel 1.4s ease-in-out infinite; }
+@keyframes appel { 50% { transform: scale(1.06); } }
+.plaque { display: flex; flex-direction: column; min-width: 132px; margin-left: -16px; padding: 7px 14px 8px 26px; border-radius: 16px; background: var(--creme); box-shadow: 0 3px 0 #d7b483, 0 6px 12px #2a140a55; line-height: 1.2; }
+.region[data-region="montagne"] .plaque, .region[data-region="volcan"] .plaque { margin: 0 -16px 0 0; padding: 7px 26px 8px 14px; }
+.nom-region { word-spacing: 2px; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.principal-region { font-size: 14.5px; font-weight: 600; color: #2d7515; white-space: nowrap; }
+.region[data-statut="fermee"] .principal-region { color: var(--texte-doux); }
+.region[data-statut="ici"] .principal-region { color: #a85a00; }
+.detail-region { font-size: 12.5px; color: var(--texte-doux); white-space: nowrap; }
+
 /* --- Retour d'absence --- */
 .retour { text-align: center; }
 .retour .visage { width: 76px; height: 76px; margin: 10px auto 4px; border: 0; background: none; box-shadow: none; }
@@ -177,11 +208,13 @@ dialog textarea { width: 100%; height: 84px; border: 2px solid var(--trait); bor
 @keyframes apparait { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .achete, .message { animation: none; }
+  .achete, .message, .region .medaille { animation: none; }
 }
 
 /* Très petits écrans : les cartes du haut gardent tout sur une ligne. */
 @media (max-width: 350px) {
+  .medaille { width: 68px; height: 68px; }
+  .medaille .cadenas { inset: 12px; width: 34px; height: 34px; }
   .cartes { right: 4px; gap: 4px; }
   .carte { padding: 5px 3px 8px; }
   .carte .titre { font-size: 11px; }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EFFETS_ETOILES, PRESTIGE } from '../src/config/prestige.ts';
+import { EFFETS_ETOILES } from '../src/config/prestige.ts';
+import { REGIONS } from '../src/config/regions.ts';
 import { debloquerAtelier, offre } from '../src/core/actions.ts';
 import { nouvelEtat } from '../src/core/etat.ts';
 import { acheterAmelioration, coutAmelioration, etoilesDisponibles } from '../src/core/etoiles.ts';
@@ -11,20 +12,21 @@ import { deserialiser, serialiser } from '../src/core/sauvegarde.ts';
 import { tick } from '../src/core/tick.ts';
 import { etatAutomatique } from './aides.ts';
 
-const { k, seuil } = PRESTIGE;
+const { k, seuil } = REGIONS[0]!;
+const etoilesAuVallon = (gainsPartie: Decimal) => etoilesPossibles({ gainsPartie, region: 'vallon' });
 
 describe('étoiles', () => {
   it('suit floor(k × sqrt(gains / seuil)), rien sous le seuil', () => {
-    expect(etoilesPossibles(new Decimal(seuil * 0.999)).toNumber()).toBe(0);
-    expect(etoilesPossibles(new Decimal(seuil)).toNumber()).toBe(k);
-    expect(etoilesPossibles(new Decimal(seuil * 10)).toNumber()).toBe(Math.floor(k * Math.sqrt(10)));
+    expect(etoilesAuVallon(new Decimal(seuil * 0.999)).toNumber()).toBe(0);
+    expect(etoilesAuVallon(new Decimal(seuil)).toNumber()).toBe(k);
+    expect(etoilesAuVallon(new Decimal(seuil * 10)).toNumber()).toBe(Math.floor(k * Math.sqrt(10)));
   });
 
   it('la formule inverse tombe juste', () => {
     for (let n = k; n < 300; n++) {
-      const gains = gainsPourEtoiles(new Decimal(n));
-      expect(etoilesPossibles(gains).toNumber()).toBe(n);
-      if (n > k) expect(etoilesPossibles(gains.mul(0.9999)).toNumber()).toBe(n - 1);
+      const gains = gainsPourEtoiles(new Decimal(n), 'vallon');
+      expect(etoilesAuVallon(gains).toNumber()).toBe(n);
+      if (n > k) expect(etoilesAuVallon(gains.mul(0.9999)).toNumber()).toBe(n - 1);
     }
   });
 

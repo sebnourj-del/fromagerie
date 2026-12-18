@@ -5,6 +5,7 @@ import { REGIONS, type IdRegion } from '../config/regions.ts';
 import type { Metier } from '../config/managers.ts';
 import { nouveauPrestige, nouveauxBonus, VERSION, type Etape, type Etat, type Navette, type Partie, type Phase, type Recrue } from './etat.ts';
 import { configManager } from './managers.ts';
+import { ETAPES_TUTORIEL } from './tutoriel.ts';
 import { Decimal } from './nombres.ts';
 
 type Brut = Record<string, unknown>;
@@ -16,6 +17,8 @@ export const MIGRATIONS: Record<number, (brut: Brut) => Brut> = {
   2: (brut) => ({ ...brut, ...nouveauxBonus() }),
   3: versPrestige,
   4: versRegions,
+  /** v5 → v6 : le tutoriel n'est montré qu'à ceux qui n'ont encore rien vendu. */
+  5: (brut) => ({ ...brut, tutoriel: brut.gainsPartie === '0' && brut.prestiges === 0 ? 0 : ETAPES_TUTORIEL }),
 };
 
 /** Place de l'objectif « deuxième région », inséré dans la liste en v5. */
@@ -188,6 +191,8 @@ export function deserialiser(texte: string): Etat {
   const brut = migrer(objet(JSON.parse(texte)));
   const region = idRegion(brut.region);
   const prochainObjectif = entier(brut.prochainObjectif, OBJECTIFS_ACTIFS);
+  const tutoriel = entier(brut.tutoriel, 0);
+  if (tutoriel > ETAPES_TUTORIEL) throw new Error('Tutoriel invalide');
   return {
     version: VERSION,
     region,
@@ -205,6 +210,7 @@ export function deserialiser(texte: string): Etat {
     recrutementsTotal: entier(brut.recrutementsTotal, 0),
     etoilesDepensees: grandNombre(brut.etoilesDepensees),
     prestiges: entier(brut.prestiges, 0),
+    tutoriel,
     ameliorations: ameliorations(brut.ameliorations),
   };
 }

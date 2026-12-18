@@ -129,7 +129,7 @@ describe('anciennes sauvegardes', () => {
   it('une partie J2 reçoit trois objectifs et zéro lingot', () => {
     const { lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif, ...v2 } = etatAutomatique();
     const etat = deserialiser(JSON.stringify({ ...v2, version: 2 }));
-    expect(etat).toMatchObject({ version: 5, lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif });
+    expect(etat).toMatchObject({ version: 6, lingots, boost, rechargeBoost, capacitesLancees, objectifs, prochainObjectif });
     expect(etat.ateliers[0]!.enPoste).toBe('presure');
   });
 

@@ -7,6 +7,8 @@ import { etoilesPossibles, gainsPourEtoiles, vendreFromagerie } from '../core/pr
 import {
   activer, bouton, CAISSE, creer, creerBarre, creerFenetre, ecrire, ETIQUETTE, ETOILE, icone, LUNE, RUBAN, SOURIS,
 } from './dom.ts';
+import { feter } from './fete.ts';
+import { ressentir } from './sensations.ts';
 
 interface Liens {
   lireEtat: () => Etat;
@@ -74,6 +76,7 @@ export class EcranPrestige {
     const prix = creer('span', 'ligne cerne');
     const achat = bouton('achat prix-etoile', () => {
       if (!acheterAmelioration(this.liens.lireEtat(), id)) return;
+      ressentir('recrue');
       this.liens.annoncer(`${nom} : niveau ${this.liens.lireEtat().ameliorations[id]} !`);
       this.liens.apresAction();
     }, icone(ETOILE), prix);
@@ -118,6 +121,8 @@ export class EcranPrestige {
     const gagnees = vendreFromagerie(this.liens.lireEtat());
     this.fenetre.close();
     if (gagnees.lte(0)) return;
+    ressentir('fanfare');
+    feter(60);
     this.liens.apresVente();
     this.liens.annoncer(`Vendu ! +${pluriel(gagnees)} du terroir`);
   }

@@ -3,6 +3,7 @@ import type { Etat } from '../core/etat.ts';
 import { Decimal, formater } from '../core/nombres.ts';
 import { estAtteint, objectif, progres, recupererObjectif } from '../core/objectifs.ts';
 import { activer, bouton, creer, creerBarre, ecrire, icone, LINGOT } from './dom.ts';
+import { ressentir } from './sensations.ts';
 import { nomEtape } from './managers.ts';
 
 interface Liens {
@@ -63,6 +64,7 @@ export class EcranObjectifs {
   private recuperer(place: number): void {
     const lingots = recupererObjectif(this.liens.lireEtat(), place);
     if (lingots === 0) return;
+    ressentir('lingots');
     this.liens.annoncer(`+${lingots} lingots !`);
     this.liens.apresAction();
   }

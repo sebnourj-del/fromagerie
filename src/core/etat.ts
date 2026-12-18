@@ -5,7 +5,7 @@ import type { IdRegion } from '../config/regions.ts';
 import { REGLES } from '../config/regles.ts';
 import { Decimal } from './nombres.ts';
 
-export const VERSION = 5;
+export const VERSION = 6;
 
 /** Un manager recruté dans une étape. Les doubles augmentent son niveau. */
 export interface Recrue {
@@ -89,6 +89,8 @@ export interface Etat extends Partie {
   /** Étoiles déjà dépensées, toutes régions comprises. */
   etoilesDepensees: Decimal;
   prestiges: number;
+  /** Étape du tutoriel en cours ; égale au nombre d'étapes une fois fini ou passé. */
+  tutoriel: number;
   ameliorations: Record<IdAmelioration, number>;
 }
 
@@ -119,7 +121,7 @@ export const nouveauxBonus = () => ({
 
 /** Tout ce que J4 a ajouté. */
 export const nouveauPrestige = () => ({
-  recrutementsTotal: 0, etoiles: new Decimal(0), etoilesDepensees: new Decimal(0), prestiges: 0,
+  recrutementsTotal: 0, etoiles: new Decimal(0), etoilesDepensees: new Decimal(0), prestiges: 0, tutoriel: 0,
   ameliorations: Object.fromEntries(AMELIORATIONS.map((a) => [a.id, 0])) as Record<IdAmelioration, number>,
 });
 

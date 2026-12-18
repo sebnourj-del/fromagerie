@@ -4,9 +4,10 @@ import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { acheter, coutProchainAtelier, debloquerAtelier, offre, toucher, type ModeAchat } from '../core/actions.ts';
 import { etapeDe, type Cible, type Etat } from '../core/etat.ts';
 import { debits, productionAtelier, type Debits, type NomEtape } from '../core/formules.ts';
-import { effets, metierDe } from '../core/managers.ts';
+import { effets, estAutomatique, metierDe } from '../core/managers.ts';
 import { formater, formaterDuree, formaterPrix, Decimal } from '../core/nombres.ts';
 import { bonusDuPalier, paliersFranchis, prochainPalier } from '../core/paliers.ts';
+import { passerTutoriel } from '../core/tutoriel.ts';
 import { carteOuverte } from '../core/regions.ts';
 import type { Evenement } from '../core/tick.ts';
 import { EcranBoutique } from './boutique.ts';
@@ -20,6 +21,9 @@ import { textePalier } from './portraits.ts';
 import { EcranPrestige } from './prestige.ts';
 import { PUITS } from './decors.ts';
 import { Scene, type Envol } from './scenes.ts';
+import { feter } from './fete.ts';
+import { ressentir } from './sensations.ts';
+import { Tutoriel } from './tutoriel.ts';
 
 const MODES: readonly ModeAchat[] = [1, 10, 100, 'max'];
 const ETAPES: readonly [NomEtape, string][] = [['ateliers', 'Ateliers'], ['transport', 'Transport'], ['vente', 'Vente']];
@@ -72,6 +76,10 @@ export class App {
   /** Onglet → sa page, et quand y montrer un « ! ». */
   private readonly onglets: { bouton: HTMLButtonElement; page: HTMLElement; alerte: (etat: Etat) => boolean }[] = [];
   private readonly message = creer('div', 'message');
+  private readonly tutoriel = new Tutoriel(() => {
+    passerTutoriel(this.liens.lireEtat());
+    this.apresAction();
+  });
   private readonly cases = new Map<NomEtape, { racine: HTMLElement; valeur: HTMLElement }>();
   private minuterie = 0;
   private rangees: Rangee[] = [];
@@ -101,7 +109,7 @@ export class App {
     this.boutonCarte.setAttribute('aria-label', 'Carte des régions');
     this.message.setAttribute('role', 'status');
     this.message.popover = 'manual';
-    this.production.append(this.chaine, this.creerQuantites());
+    this.production.append(this.chaine, this.tutoriel.element, this.creerQuantites());
     racine.append(
       this.creerHaut(), this.creerDebits(), this.production, this.managers.page, this.objectifs.page,
       this.prestige.page, this.boutique.page, this.carte.page,
@@ -192,8 +200,7 @@ export class App {
 
   private creerRangee(classe: string, index: number, cibleTouchee: Cible, contenu: HTMLElement): HTMLElement {
     const scene = new Scene(index, this.liens.lireEtat().region);
-    scene.canvas.addEventListener('click', (e) =>
-      toucher(this.liens.lireEtat(), e.offsetX < PUITS ? 'transport' : cibleTouchee));
+    scene.canvas.addEventListener('click', (e) => this.toucherEtape(e.offsetX < PUITS ? 'transport' : cibleTouchee));
     const racine = creer('section', classe, scene.canvas, contenu);
     this.rangees.push({ racine, scene, visible: false });
     return racine;
@@ -256,7 +263,7 @@ export class App {
 
   private creerProchain(etat: Etat): HTMLElement {
     const config = ATELIERS[etat.ateliers.length];
-    if (!config) return creer('div', 'fin', 'Tous les ateliers sont ouverts. La montagne est pleine de fromage !');
+    if (!config) return creer('div', 'fin', 'Tous les ateliers sont ouverts. Il y a du fromage jusqu’au plafond !');
     const achat = creerBoutonAchat(() => this.ouvrirAtelier());
     ecrire(achat.action, 'Ouvrir');
     this.miseAJour.push((courant, d) => {
@@ -268,6 +275,14 @@ export class App {
 
   // ---------- Actions ----------
 
+  private toucherEtape(cible: Cible): void {
+    const etat = this.liens.lireEtat();
+    const etape = etapeDe(etat, cible);
+    if (estAutomatique(etape) || etape.enMarche) return;
+    toucher(etat, cible);
+    ressentir('touche');
+  }
+
   private acheter(cible: Cible, aAnimer: HTMLElement): void {
     const etat = this.liens.lireEtat();
     const avant = paliersFranchis(etapeDe(etat, cible).niveau);
@@ -277,6 +292,7 @@ export class App {
       const bonus = Array.from({ length: apres - avant }, (_, i) => textePalier(bonusDuPalier(metierDe(cible), avant + i)));
       this.annoncer(`${nomEtape(cible)} : palier ! ${bonus.join(' + ')}`);
     }
+    ressentir(apres > avant ? 'palier' : 'achat');
     aAnimer.classList.remove('achete');
     void aAnimer.offsetWidth; // relance l'animation
     aAnimer.classList.add('achete');
@@ -307,6 +323,8 @@ export class App {
     if (!debloquerAtelier(this.liens.lireEtat())) return;
     this.liens.sauver();
     this.reconstruire();
+    ressentir('ouverture');
+    feter();
     this.annoncer(`Nouvel atelier : ${ATELIERS[this.nombreAteliers - 1]!.nom} !`);
   }
 
@@ -359,9 +377,12 @@ export class App {
       racine.classList.toggle('goulot', d.goulot === nom);
     }
     for (const mettreAJour of this.miseAJour) mettreAJour(etat, d);
+    if (!this.production.hidden) this.tutoriel.actualiser(etat, this.rangees.map((r) => r.racine));
   }
 
   recevoir(evenements: Evenement[]): void {
+    // Une vente automatique reste silencieuse : le son lasserait vite.
+    if (evenements.length > 0 && !estAutomatique(this.liens.lireEtat().vente)) ressentir('piece');
     for (const { montant } of evenements) this.envols.push({ texte: `+${formater(montant)}`, age: 0 });
     if (this.envols.length > 4) this.envols = this.envols.slice(-4);
   }

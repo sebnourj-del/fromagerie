@@ -6,8 +6,10 @@ import { formater } from './core/nombres.ts';
 import { oublierAbsences } from './core/regions.ts';
 import { tick } from './core/tick.ts';
 import { App } from './ui/app.ts';
+import { preparerInstallation } from './ui/installation.ts';
 import { creerReglages } from './ui/reglages.ts';
 import { creerRetour } from './ui/retour.ts';
+import { ressentir } from './ui/sensations.ts';
 import { charger, sauver } from './ui/stockage.ts';
 
 const PAS = 1 / REGLES.ticksParSeconde;
@@ -55,6 +57,11 @@ function revenirDAbsence(secondes: number): void {
   if (secondes >= HORS_LIGNE.fenetreMinS) montrerRetour(retour);
   else app.annoncer(`Pendant ton absence : +${formater(retour.gains)} pièces`);
 }
+
+preparerInstallation();
+document.addEventListener('click', (e) => {
+  if (e.target instanceof Element && e.target.closest('button:not(.achat, .poste, .region)')) ressentir('clic');
+});
 
 let retard = 0;
 

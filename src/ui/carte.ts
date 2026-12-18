@@ -4,6 +4,7 @@ import { etoilesTotales } from '../core/etoiles.ts';
 import { Decimal, formater } from '../core/nombres.ts';
 import { attenteDe, regionOuverte, voyager } from '../core/regions.ts';
 import { bouton, creer, ecrire, icone } from './dom.ts';
+import { ressentir } from './sensations.ts';
 
 interface Liens {
   lireEtat: () => Etat;
@@ -93,6 +94,7 @@ export class EcranCarte {
     }
     const nouvelle = id !== etat.region && !etat.ailleurs[id];
     const gains = voyager(etat, id, Date.now());
+    ressentir('voyage');
     this.liens.apresVoyage();
     if (nouvelle) this.liens.annoncer(`Bienvenue ! ${nom} : une nouvelle fromagerie à bâtir.`);
     else if (gains?.gt(0)) this.liens.annoncer(`${nom} : +${formater(gains)} pièces en ton absence`);

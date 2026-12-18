@@ -1,5 +1,7 @@
 import type { Etat } from '../core/etat.ts';
 import { bouton, creer, creerFenetre, ecrire } from './dom.ts';
+import { installation } from './installation.ts';
+import { basculer, peutVibrer, preferences, ressentir, type Preferences } from './sensations.ts';
 import { exporter, importer } from './stockage.ts';
 
 interface Liens {
@@ -15,7 +17,22 @@ const QUESTIONS = [
   'Dernière question : tout effacer ?',
 ];
 
-/** Fenêtre des réglages : export, import et remise à zéro. */
+/** Bouton « Sons : oui / non ». */
+function interrupteur(nom: keyof Preferences, titre: string): HTMLButtonElement {
+  const afficher = () => {
+    ecrire(element, `${titre} : ${preferences[nom] ? 'oui' : 'non'}`);
+    element.setAttribute('aria-pressed', String(preferences[nom]));
+  };
+  const element = bouton('simple interrupteur', () => {
+    basculer(nom);
+    afficher();
+    ressentir('recrue');
+  });
+  afficher();
+  return element;
+}
+
+/** Fenêtre des réglages : sons, installation, export, import et remise à zéro. */
 export function creerReglages(liens: Liens): () => void {
   const fenetre = creerFenetre();
   const zone = creer('textarea');
@@ -55,9 +72,12 @@ export function creerReglages(liens: Liens): () => void {
   const erreur = creer('p', '', 'Ce texte n’est pas une sauvegarde valable. Ta partie n’a pas changé.');
   erreur.setAttribute('role', 'alert');
   erreur.hidden = true;
+  const installer = creer('div', 'choix', bouton('simple principal', () => void installation.proposer(), 'Installer le jeu'));
   const effacer = bouton('simple danger', reinitialiser, QUESTIONS[0]!);
   fenetre.append(
     creer('h2', '', 'Réglages'),
+    creer('div', 'choix', interrupteur('sons', 'Sons'), ...(peutVibrer ? [interrupteur('vibrations', 'Vibrations')] : [])),
+    installer,
     creer('h3', '', 'Sauvegarde'),
     creer('p', '', 'Copie ta partie sous forme de texte, ou colle un texte ici pour la reprendre.'),
     zone, erreur,
@@ -74,6 +94,7 @@ export function creerReglages(liens: Liens): () => void {
   return () => {
     zone.value = '';
     erreur.hidden = true;
+    installer.hidden = !installation.possible;
     fenetre.showModal();
   };
 }

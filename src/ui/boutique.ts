@@ -3,6 +3,7 @@ import { acheterBoost, gainsDuSaut, prendreBoostGratuit, sauterDansLeTemps } fro
 import type { Etat } from '../core/etat.ts';
 import { formater, formaterDuree } from '../core/nombres.ts';
 import { activer, bouton, CADEAU, creer, ECLAIR, ecrire, icone, LINGOT, SABLIER, SOURIS } from './dom.ts';
+import { ressentir } from './sensations.ts';
 
 interface Liens {
   lireEtat: () => Etat;
@@ -59,6 +60,7 @@ export class EcranBoutique {
   }
 
   private fini(message: string): void {
+    ressentir('capacite');
     this.liens.annoncer(message);
     this.liens.apresAction();
   }

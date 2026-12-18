@@ -2,6 +2,7 @@ import type { Etat } from '../core/etat.ts';
 import { doubler, type Retour } from '../core/horsLigne.ts';
 import { formater, formaterDuree, formaterTemps } from '../core/nombres.ts';
 import { activer, bouton, creer, creerFenetre, ecrire, icone, PIECE } from './dom.ts';
+import { ressentir } from './sensations.ts';
 
 /** Fenêtre « Pendant ton absence ». Les gains sont déjà versés : fermer ne fait rien perdre. */
 export function creerRetour(lireEtat: () => Etat, apresAction: () => void): (retour: Retour) => void {
@@ -13,6 +14,7 @@ export function creerRetour(lireEtat: () => Etat, apresAction: () => void): (ret
 
   const bonus = bouton('simple principal', () => {
     if (!courant || !doubler(lireEtat(), courant)) return;
+    ressentir('lingots');
     ecrire(gains, `+${formater(courant.gains.mul(2))} pièces`);
     activer(bonus, false);
     ecrire(bonus, 'Gains doublés !');

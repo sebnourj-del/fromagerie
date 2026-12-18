@@ -10,6 +10,7 @@ import {
 import { formater, formaterDuree, formaterPrix } from '../core/nombres.ts';
 import { prochainPalier } from '../core/paliers.ts';
 import { activer, bouton, creer, creerFenetre, ecrire, icone, LINGOT, PLUS } from './dom.ts';
+import { ressentir } from './sensations.ts';
 import { effetCourt, portrait, texteCapacite, textePalier, textePassif } from './portraits.ts';
 
 interface Liens {
@@ -113,6 +114,7 @@ export class EcranManagers {
     if (!recrue) return;
     const { nom, capacite: effet } = configManager(recrue.id);
     if (activerCapacite(etat, cible)) {
+      ressentir('capacite');
       this.liens.annoncer(`${nom} : ${texteCapacite(effet)} !`);
       this.liens.apresAction();
     } else this.liens.annoncer(`${nom} se repose encore ${formaterDuree(recrue.recharge)}.`);
@@ -197,6 +199,7 @@ export class EcranManagers {
     const prix = creer('span', 'ligne cerne');
     const engager = (monnaie: Monnaie) => {
       if (!recruter(this.liens.lireEtat(), cible, config.id, monnaie)) return;
+      ressentir('recrue');
       this.liens.annoncer(actuel ? `${config.nom} passe niveau ${actuel.niveau} !` : `${config.nom} rejoint l’équipe !`);
       this.apresChangement(cible);
     };

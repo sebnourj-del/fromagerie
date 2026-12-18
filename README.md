@@ -12,6 +12,7 @@ Petit jeu de fromagerie en solo, sans compte, sans pub et sans achat. La partie 
 | `npm test` | Tester les formules |
 | `npm run simulate` | Mesurer la durée des parties |
 | `npm run simulate -- campagne` | Simuler une partie complète, affinages compris |
+| `npm run simulate -- tranquille` | La même, par un joueur moyen qui garde ses lingots |
 | `npm run build` | Construire la version finale dans `dist/` |
 | `npm run preview` | Essayer cette version finale |
 | `npm run apk` | Construire l'application Android dans `apk/` |

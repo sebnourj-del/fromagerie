@@ -3,6 +3,7 @@ import { BOOSTS } from '../config/boosts.ts';
 import { COLLECTION } from '../config/collection.ts';
 import { TRANSPORT, VENTE } from '../config/navettes.ts';
 import { acheter, coutProchainAtelier, debloquerAtelier, offre, toucher, type ModeAchat } from '../core/actions.ts';
+import { boostConseille } from '../core/boosts.ts';
 import { etapeDe, toutesLesCibles, type Cible, type Etat } from '../core/etat.ts';
 import { debits, productionAtelier, type Debits, type NomEtape } from '../core/formules.ts';
 import { effets, estAutomatique, metierDe } from '../core/managers.ts';
@@ -83,6 +84,7 @@ export class App {
   /** Remplace la pièce du bandeau dès que la carte est ouverte. */
   private readonly boutonCarte = bouton('bouton-carte', () => this.ouvrirOnglet(this.carte.page));
   private readonly lingots = creer('span');
+  private readonly bourse = bouton('bourse', () => this.ouvrirOnglet(this.boutique.page));
   private readonly boost = creer('span', 'pastille');
   /** Onglet → sa page, et quand y montrer un « ! ». */
   private readonly onglets: { bouton: HTMLButtonElement; page: HTMLElement; alerte: (etat: Etat) => boolean }[] = [];
@@ -136,10 +138,10 @@ export class App {
   private creerHaut(): HTMLElement {
     const reglages = bouton('carre', this.liens.ouvrirReglages, icone(ENGRENAGE));
     reglages.setAttribute('aria-label', 'Réglages');
-    const bourse = bouton('bourse', () => this.ouvrirOnglet(this.boutique.page), icone(LINGOT), this.lingots);
-    bourse.setAttribute('aria-label', 'Lingots, ouvrir la boutique');
+    this.bourse.append(icone(LINGOT), this.lingots);
+    this.bourse.setAttribute('aria-label', 'Lingots, ouvrir la boutique');
     const ligne = creer('div', 'ligne-revenu', this.revenu, this.boost);
-    return creer('header', 'haut', this.piece, this.boutonCarte, creer('div', 'sommes', this.pieces, ligne), bourse, reglages);
+    return creer('header', 'haut', this.piece, this.boutonCarte, creer('div', 'sommes', this.pieces, ligne), this.bourse, reglages);
   }
 
   private creerDebits(): HTMLElement {
@@ -161,7 +163,7 @@ export class App {
     ajouter('Managers', SOURIS, this.managers.page, (etat) => this.managers.aRecruter(etat));
     ajouter('Objectifs', CIBLE, this.objectifs.page, (etat) => this.objectifs.alerte(etat));
     ajouter('Prestige', ETOILE, this.prestige.page, (etat) => this.prestige.alerte(etat));
-    ajouter('Boutique', PANIER, this.boutique.page, (etat) => etat.rechargeBoost <= 0);
+    ajouter('Boutique', PANIER, this.boutique.page, (etat) => this.boutique.alerte(etat));
     const barre = creer('nav', 'onglets', ...this.onglets.map((o) => o.bouton));
     barre.setAttribute('aria-label', 'Onglets');
     return barre;
@@ -389,6 +391,7 @@ export class App {
   /** Les « ! » des onglets et le bouton de la carte. */
   private actualiserAlertes(etat: Etat): void {
     for (const { bouton: b, alerte } of this.onglets) b.classList.toggle('alerte', alerte(etat));
+    this.bourse.classList.toggle('alerte', boostConseille(etat));
     const carte = carteOuverte(etat);
     this.piece.toggleAttribute('hidden', carte);
     this.boutonCarte.hidden = !carte;

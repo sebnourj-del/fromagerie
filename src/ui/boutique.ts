@@ -1,5 +1,5 @@
 import { BOOSTS, PRIX_LINGOTS } from '../config/boosts.ts';
-import { acheterBoost, gainsDuSaut, prendreBoostGratuit, sauterDansLeTemps } from '../core/boosts.ts';
+import { acheterBoost, boostConseille, gainsDuSaut, prendreBoostGratuit, sauterDansLeTemps } from '../core/boosts.ts';
 import type { Etat } from '../core/etat.ts';
 import { formater, formaterDuree } from '../core/nombres.ts';
 import { activer, bouton, CADEAU, creer, ECLAIR, ecrire, icone, LINGOT, SABLIER, SOURIS } from './dom.ts';
@@ -65,13 +65,19 @@ export class EcranBoutique {
     this.liens.apresAction();
   }
 
+  /** Pour le « ! » : un boost offert, ou des lingots qui pourraient en lancer un. */
+  alerte(etat: Etat): boolean {
+    return etat.rechargeBoost <= 0 || boostConseille(etat);
+  }
+
   actualiser(etat: Etat): void {
     if (this.page.hidden) return;
     const gains = gainsDuSaut(etat);
     const pret = etat.rechargeBoost <= 0;
     ecrire(this.enCours, etat.boost > 0
       ? `Boost en cours : revenus ×${BOOSTS.facteur} encore ${formaterDuree(etat.boost)}.`
-      : 'Les lingots se gagnent avec les défis et les objectifs.');
+      : boostConseille(etat) ? `Tes lingots dorment ! Un boost double tes revenus pendant ${DUREE}.`
+        : 'Les lingots se gagnent avec les défis et les objectifs.');
     ecrire(this.texteGratuit, pret ? 'Gratuit' : formaterDuree(etat.rechargeBoost));
     ecrire(this.saut, gains.gt(0)
       ? `Une heure de production tout de suite : +${formater(gains)} pièces`

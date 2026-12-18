@@ -19,6 +19,9 @@ export function prendreBoostGratuit(etat: Etat): boolean {
   return true;
 }
 
+/** Vrai quand le joueur pourrait doubler ses revenus avec ses lingots, et ne le fait pas. */
+export const boostConseille = (etat: Etat): boolean => etat.boost <= 0 && etat.lingots >= PRIX_LINGOTS.boost;
+
 export function acheterBoost(etat: Etat): boolean {
   if (!payerEnLingots(etat, PRIX_LINGOTS.boost)) return false;
   etat.boost += BOOSTS.dureeS;

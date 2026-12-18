@@ -50,7 +50,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 .ligne-revenu { display: flex; white-space: nowrap; align-items: center; column-gap: 6px; }
 .revenu { color: #7a4410; font-size: 15px; font-weight: 600; }
 .pastille { padding: 0 8px; border-radius: 9px; background: var(--vert-bord); color: #fff; font-size: 12.5px; line-height: 18px; font-weight: 600; white-space: nowrap; }
-.bourse { display: flex; align-items: center; gap: 4px; min-height: 46px; min-width: 46px; padding: 0 12px 0 8px; border: 0; border-radius: 23px; background: var(--creme); font-size: 17px; font-weight: 700; box-shadow: 0 3px 0 #d99a2b; }
+.bourse { position: relative; display: flex; align-items: center; gap: 4px; min-height: 46px; min-width: 46px; padding: 0 12px 0 8px; border: 0; border-radius: 23px; background: var(--creme); font-size: 17px; font-weight: 700; box-shadow: 0 3px 0 #d99a2b; }
 .haut .bourse svg { width: 26px; height: 26px; }
 
 /* Avancement vers un palier ou un objectif. */
@@ -232,7 +232,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #3aa7ff; outli
 /* --- Carte des régions --- */
 .bouton-carte { position: relative; flex: none; width: 48px; height: 48px; padding: 0; border: 3px solid var(--creme); border-radius: 50%; background: none; box-shadow: 0 3px 0 #d99a2b; }
 .haut .bouton-carte svg { width: 42px; height: 42px; border-radius: 50%; display: block; }
-.bouton-carte.alerte::after { content: "!"; position: absolute; top: -6px; right: -7px; width: 19px; line-height: 19px; border-radius: 50%; background: var(--rouge); box-shadow: 0 0 0 2px var(--creme); color: #fff; font-weight: 700; font-size: 13px; }
+.bouton-carte.alerte::after, .bourse.alerte::after { content: "!"; position: absolute; top: -6px; right: -7px; width: 19px; line-height: 19px; border-radius: 50%; background: var(--rouge); box-shadow: 0 0 0 2px var(--creme); color: #fff; font-weight: 700; font-size: 13px; }
 .page.atlas { padding: 0; background: #6cbc4f; }
 .monde { position: relative; aspect-ratio: 384 / 640; }
 .monde > svg { position: absolute; inset: 0; width: 100%; height: 100%; }

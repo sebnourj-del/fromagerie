@@ -17,9 +17,9 @@ export interface ConfigRegion {
 /** Dans l'ordre du voyage. La première est ouverte au départ. */
 export const REGIONS: readonly ConfigRegion[] = [
   { id: 'vallon', nom: 'Le Vallon', etoilesRequises: 0, multiplicateur: 1, k: 5, seuil: 4e7, bonus: 0.2 },
-  { id: 'montagne', nom: 'La Montagne', etoilesRequises: 5, multiplicateur: 3, k: 15, seuil: 4.5e10, bonus: 0.5 },
-  { id: 'mer', nom: 'Le Bord de mer', etoilesRequises: 120, multiplicateur: 10, k: 120, seuil: 1.2e12, bonus: 0.5 },
-  { id: 'volcan', nom: 'Le Volcan', etoilesRequises: 2000, multiplicateur: 40, k: 2000, seuil: 9e13, bonus: 0.5 },
+  { id: 'montagne', nom: 'La Montagne', etoilesRequises: 5, multiplicateur: 5, k: 15, seuil: 1.5e10, bonus: 0.5 },
+  { id: 'mer', nom: 'Le Bord de mer', etoilesRequises: 120, multiplicateur: 15, k: 120, seuil: 8e11, bonus: 0.5 },
+  { id: 'volcan', nom: 'Le Volcan', etoilesRequises: 2000, multiplicateur: 60, k: 2000, seuil: 7e13, bonus: 0.5 },
   { id: 'lune', nom: 'La Lune', etoilesRequises: 16000, multiplicateur: 200, k: 40000, seuil: 6e15, bonus: 0.5 },
 ];
 

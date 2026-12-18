@@ -16,10 +16,10 @@ export const DEFIS = {
 } as const;
 
 export const TYPES_DEFIS: readonly ConfigDefi[] = [
-  { type: 'livraisons', valeurs: [30, 80, 160] },
-  { type: 'niveaux', valeurs: [60, 150, 300] },
+  { type: 'livraisons', valeurs: [60, 200, 400] },
+  { type: 'niveaux', valeurs: [80, 200, 400] },
   { type: 'capacites', valeurs: [6, 15, 30] },
-  { type: 'recrutements', valeurs: [2, 4, 8] },
+  { type: 'recrutements', valeurs: [3, 6, 12] },
   { type: 'boosts', valeurs: [1, 2, null] },
   { type: 'voyages', valeurs: [2, 3, 5] },
   { type: 'ventes', valeurs: [null, 1, 2] },

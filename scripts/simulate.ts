@@ -3,12 +3,13 @@
  * possible, puis améliorer le goulot au meilleur rapport gain / prix, et vendre quand les étoiles doublent.
  * Usage : npm run simulate -- [nombre de prestiges]
  *         npm run simulate -- campagne [heures] : une partie complète, de région en région et d'affinage en affinage.
+ *         npm run simulate -- tranquille [heures] : la même, par un joueur moyen qui garde ses lingots et ses premiers managers.
  */
 import { CAVE } from '../src/config/affinage.ts';
 import { ATELIERS } from '../src/config/ateliers.ts';
 import { AMELIORATIONS } from '../src/config/prestige.ts';
 import { REGIONS, type ConfigRegion } from '../src/config/regions.ts';
-import { acheter, debloquerAtelier, toucher } from '../src/core/actions.ts';
+import { acheter, coutProchainAtelier, debloquerAtelier, offre, toucher } from '../src/core/actions.ts';
 import { affiner, meulesPossibles, seuilAffinage } from '../src/core/affinage.ts';
 import { acheterBoost, prendreBoostGratuit } from '../src/core/boosts.ts';
 import { ETIQUETTES_MAX, fromagesComplets, nombreEtiquettes } from '../src/core/collection.ts';
@@ -26,7 +27,8 @@ import { etoilesRequises, regionOuverte, voyager } from '../src/core/regions.ts'
 import { declencherEruption } from '../src/core/regles.ts';
 import { tick } from '../src/core/tick.ts';
 
-const CAMPAGNE = process.argv[2] === 'campagne';
+const TRANQUILLE = process.argv[2] === 'tranquille';
+const CAMPAGNE = TRANQUILLE || process.argv[2] === 'campagne';
 const PRESTIGES = CAMPAGNE ? 0 : Number(process.argv[2] ?? 10);
 const HEURES = Number(process.argv[3] ?? 100);
 /** Le joueur simulé agit deux fois par seconde. */
@@ -37,6 +39,8 @@ const LIMITE_S = 4 * 3600;
 const JEU_PAR_JOUR_S = 2 * 3600;
 /** Une recrue de plus est achetée quand elle coûte moins que ce nombre de secondes de revenu. */
 const SECONDES_POUR_RECRUE = 30;
+/** Le joueur tranquille économise pour l'atelier suivant quand il est à moins de ce temps. */
+const PATIENCE_S = 90;
 
 let etat = nouvelEtat();
 let debutPartie = 0;
@@ -60,8 +64,19 @@ function rentabilite(index: number): number {
   return Math.max(jusquA(niveau + 1), jusquA(palier));
 }
 
+/** Le joueur tranquille achète ce qu'il voit : le prochain atelier s'il est proche, sinon le dernier ouvert qu'il peut payer. */
+function choisirSimplement(): Cible | 'ouvrir' {
+  const { goulot, revenu } = debits(etat);
+  const prochain = coutProchainAtelier(etat);
+  if (prochain?.sub(etat.pieces).lte(revenu.mul(PATIENCE_S))) return 'ouvrir';
+  if (goulot !== 'ateliers') return goulot;
+  for (let i = etat.ateliers.length - 1; i > 0; i--) if (offre(etat, i, 1).possible) return i;
+  return 0;
+}
+
 /** Choisit le prochain achat ; 'ouvrir' désigne le prochain atelier. */
 function choisir(): Cible | 'ouvrir' {
+  if (TRANQUILLE) return choisirSimplement();
   const { goulot } = debits(etat);
   if (goulot !== 'ateliers') return goulot;
   let choix: Cible | 'ouvrir' = 0;
@@ -88,7 +103,7 @@ function gererEquipe(): boolean {
   const { revenu } = debits(etat);
   for (const cible of toutesLesCibles(etat)) {
     const premier = !estAutomatique(etapeDe(etat, cible));
-    const choix = candidats(etat, cible).filter((c) => coutRecrue(etat, cible, c.id).lte(revenu.mul(SECONDES_POUR_RECRUE)));
+    const choix = candidats(etat, cible).filter((c) => coutRecrue(etat, cible, c.id).lte(revenu.mul(SECONDES_POUR_RECRUE)) && !TRANQUILLE);
     const id = premier ? candidats(etat, cible)[0]!.id : choix.at(-1)?.id;
     if (id && recruter(etat, cible, id)) noterAchat();
     else if (premier) return true;
@@ -106,7 +121,7 @@ function agir(): void {
   for (let place = 0; place < PLACES; place++) lingotsGagnes += recupererDefi(etat, place)?.lingots ?? 0;
   declencherEruption(etat);
   prendreBoostGratuit(etat);
-  if (etat.boost === 0) acheterBoost(etat);
+  if (etat.boost === 0 && !TRANQUILLE) acheterBoost(etat);
 }
 
 function acheterTantQuePossible(): void {
@@ -116,6 +131,7 @@ function acheterTantQuePossible(): void {
     if (!(choix === 'ouvrir' ? debloquerAtelier(etat) : acheter(etat, choix, 1))) return;
     noterAchat();
     if (choix === 'ouvrir' && CAMPAGNE) noterRecord();
+    if (choix === 'ouvrir') noterNouveaute(`atelier ${etat.ateliers.length}`);
     if (choix === 'ouvrir' && etat.prestiges === 0 && !CAMPAGNE) {
       console.log(`  Atelier ${String(etat.ateliers.length).padStart(2)} ouvert à ${minutes(tempsPartie()).padStart(8)}  (${formater(debits(etat).revenu)}/s)`);
     }
@@ -174,6 +190,15 @@ function essayerRegion({ id, nom, etoilesRequises, multiplicateur }: ConfigRegio
 // ---------- Campagne ----------
 
 let record = 0;
+let derniereNouveaute = 0;
+
+/** Pour le premier tour : temps passé entre deux ateliers ouverts ou deux ventes. */
+function noterNouveaute(quoi: string): void {
+  const attente = etat.tempsJeu - derniereNouveaute;
+  derniereNouveaute = etat.tempsJeu;
+  if (TRANQUILLE && etat.affinages === 0 && attente > 15 * 60) console.log(`    ${heures()} : ${quoi} (${etat.region}) après ${minutes(attente)}`);
+}
+
 const heures = () => `${(etat.tempsJeu / 3600).toFixed(1).padStart(5)} h`;
 
 function noterRecord(): void {
@@ -221,8 +246,10 @@ function jouerCampagne(): void {
       acheterTantQuePossible();
     }
     pire = Math.max(pire, plusLongueAttente);
-    vendreFromagerie(etat);
+    noterNouveaute('vente');
+    const gain = vendreFromagerie(etat);
     ventes++;
+    if (TRANQUILLE && etat.affinages === 0) console.log(`    ${heures()} : vente ${ventes} (${etat.region}), +${formater(gain)} étoiles, partie de ${minutes(tempsPartie())}`);
     depenserEtoiles();
     avancer();
     if (meulesPossibles(etat).lte(0)) continue;
